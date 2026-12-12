@@ -225,4 +225,69 @@ void main() {
     expect(notifications, 0);
   });
 
+  test('organizes all pieces inside bed with spacing and no overlap', () {
+    for (var i = 0; i < 8; i++) {
+      project.addObject();
+    }
+    final result = project.arrangeOnBed(PrinterProfile.ad5x, marginMm: 3, spacingMm: 3);
+
+    expect(result.success, isTrue);
+    expect(result.placedCount, 8);
+    expect(result.unplacedNames, isEmpty);
+    expect(project.objectsOutsideBed(PrinterProfile.ad5x), isEmpty);
+    expect(project.overlappingObjects(), isEmpty);
+    for (final object in project.objects) {
+      expect(object.positionXmm, greaterThanOrEqualTo(3));
+      expect(object.positionYmm, greaterThanOrEqualTo(3));
+      expect(object.positionXmm + object.footprintWidthMm, lessThanOrEqualTo(217.000001));
+      expect(object.positionYmm + object.footprintDepthMm, lessThanOrEqualTo(217.000001));
+    }
+  });
+
+  test('rotates a piece by 90 degrees when it improves bed packing', () {
+    project.addObject();
+    final id = project.objects.single.id;
+    project.updateDimensions(id, widthMm: 30, depthMm: 210, heightMm: 20);
+
+    final result = project.arrangeOnBed(PrinterProfile.ad5x);
+
+    expect(result.success, isTrue);
+    expect(project.objects.single.rotationZDegrees, 90);
+    expect(project.objects.single.footprintWidthMm, 210);
+    expect(project.objects.single.footprintDepthMm, 30);
+    expect(project.objectsOutsideBed(PrinterProfile.ad5x), isEmpty);
+  });
+
+  test('does not partially move pieces when all cannot fit', () {
+    project.addObject();
+    project.addObject();
+    final ids = project.objects.map((o) => o.id).toList();
+    project.updateDimensions(ids[0], widthMm: 221, depthMm: 40, heightMm: 40);
+    final before = project.objects.map((o) => (o.positionXmm, o.positionYmm, o.rotationZDegrees)).toList();
+    var notifications = 0;
+    project.addListener(() => notifications++);
+
+    final result = project.arrangeOnBed(PrinterProfile.ad5x);
+
+    expect(result.success, isFalse);
+    expect(result.unplacedNames, contains('Peça 1'));
+    expect(project.objects.map((o) => (o.positionXmm, o.positionYmm, o.rotationZDegrees)).toList(), before);
+    expect(notifications, 0);
+  });
+
+  test('rejects invalid arrangement margin and spacing', () {
+    project.addObject();
+    expect(() => project.arrangeOnBed(PrinterProfile.ad5x, marginMm: -1), throwsArgumentError);
+    expect(() => project.arrangeOnBed(PrinterProfile.ad5x, spacingMm: double.nan), throwsArgumentError);
+  });
+
+  test('arranging an empty bed succeeds without notifications', () {
+    var notifications = 0;
+    project.addListener(() => notifications++);
+    final result = project.arrangeOnBed(PrinterProfile.ad5x);
+    expect(result.success, isTrue);
+    expect(result.placedCount, 0);
+    expect(notifications, 0);
+  });
+
 }

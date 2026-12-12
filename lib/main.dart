@@ -301,6 +301,18 @@ class _StudioHomePageState extends State<StudioHomePage> {
     spacing.dispose();
   }
 
+  void _arrangeBed() {
+    final result = project.arrangeOnBed(PrinterProfile.ad5x, marginMm: 3, spacingMm: 3);
+    if (!mounted) return;
+    setState(() {});
+    final message = result.success
+        ? (result.placedCount == 0
+            ? 'Adicione peças para organizar a mesa.'
+            : '${result.placedCount} peça(s) organizadas na mesa da AD5X.')
+        : 'Não foi possível acomodar todas as peças. Confira: ${result.unplacedNames.join(', ')}.';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _editObject(PrintObject object) async {
     final name = TextEditingController(text: object.name);
     final width = TextEditingController(text: object.widthMm.toStringAsFixed(1));
@@ -677,7 +689,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
   Widget _printerCompatibilityCard() {
     final profile = PrinterProfile.ad5x;
     final outside = project.objectsOutsideBuildVolume(profile);
-    final fitsAll = outside.isEmpty;
+    final outsideBed = project.objectsOutsideBed(profile);
+    final overlaps = project.overlappingObjects();
+    final fitsAll = outside.isEmpty && outsideBed.isEmpty && overlaps.isEmpty;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -705,7 +719,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
             Text(
               fitsAll
                   ? (project.objects.isEmpty ? 'Adicione peças para verificar a compatibilidade.' : 'Todas as peças cabem no volume nominal da AD5X.')
-                  : '${outside.length} peça(s) excedem uma ou mais dimensões da área útil.',
+                  : '${outside.length} peça(s) excedem uma ou mais dimensões; ${outsideBed.length} estão fora dos limites da mesa; ${overlaps.length} sobreposição(ões).',
               style: TextStyle(color: fitsAll ? Colors.white70 : const Color(0xFFFFC46B), fontSize: 12, fontWeight: FontWeight.w600),
             ),
             for (final object in outside)
@@ -718,7 +732,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
               ),
             const SizedBox(height: 8),
             const Text(
-              'Verificação dimensional preliminar: ainda não considera rotação, posição na mesa, brim, suportes ou folgas de segurança.',
+              'A verificação considera dimensões e posição retangular das peças. Brim, suportes e geometrias reais ainda dependem do fatiador.',
               style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4),
             ),
           ],
@@ -753,6 +767,24 @@ class _StudioHomePageState extends State<StudioHomePage> {
             }
             return Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _arrangeBed,
+                      icon: const Icon(Icons.auto_awesome_mosaic_rounded),
+                      label: const Text('Organizar todas as peças na mesa'),
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Distribui as peças sem sobreposição, com margem de 3 mm e espaçamento de 3 mm. Pode girar peças em 90°.', style: TextStyle(color: Colors.white54, fontSize: 10)),
+                  ),
+                ),
                 for (final object in project.objects)
                   ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -764,7 +796,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     ),
                     title: Text(object.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                     subtitle: Text(
-                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm  •  Mesa X ${object.positionXmm.toStringAsFixed(1)} / Y ${object.positionYmm.toStringAsFixed(1)} mm  •  ${FilamentCalculator.formatMass(object.boundingBoxVolumeCm3 * (0.12 + 0.88 * infillPercent / 100) * material.densityGPerCm3, decimals: 1)}${PrinterProfile.ad5x.fits(object) ? '' : '  •  EXCEDE AD5X'}',
+                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm  •  Mesa X ${object.positionXmm.toStringAsFixed(1)} / Y ${object.positionYmm.toStringAsFixed(1)} mm${object.rotationZDegrees % 180 == 0 ? '' : ' • Girada 90°'}  •  ${FilamentCalculator.formatMass(object.boundingBoxVolumeCm3 * (0.12 + 0.88 * infillPercent / 100) * material.densityGPerCm3, decimals: 1)}${PrinterProfile.ad5x.fits(object) ? '' : '  •  EXCEDE AD5X'}',
                       style: const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                     trailing: PopupMenuButton<String>(
