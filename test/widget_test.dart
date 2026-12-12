@@ -14,7 +14,8 @@ void main() {
 
     expect(find.text('3D PRINT STUDIO'), findsOneWidget);
     expect(find.text('MATERIAL E CUSTOS'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Sua mesa está vazia'), 260, scrollable: find.byType(ListView).first);
+    await tester.ensureVisible(find.text('Sua mesa está vazia'));
+    await tester.pumpAndSettle();
     expect(find.text('Sua mesa está vazia'), findsOneWidget);
     expect(find.byIcon(Icons.view_in_ar_rounded), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -27,7 +28,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const PrintStudioApp());
-    await tester.scrollUntilVisible(find.text('Adicionar primeira peça'), 260, scrollable: find.byType(ListView).first);
+    await tester.ensureVisible(find.text('Adicionar primeira peça'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Adicionar primeira peça'));
     await tester.pumpAndSettle();
 
