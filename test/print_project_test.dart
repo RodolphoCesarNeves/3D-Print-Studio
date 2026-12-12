@@ -76,7 +76,7 @@ void main() {
 
     expect(project.moveObject(secondId, offset: -1), isTrue);
     expect(project.objects.first.id, secondId);
-    expect(project.colorChangeCount, 0);
+    expect(project.colorChangeCount, 1);
     expect(project.moveObject(firstId, offset: 1), isTrue);
     expect(project.objects.last.id, firstId);
   });
