@@ -225,6 +225,22 @@ void main() {
     expect(notifications, 0);
   });
 
+  test('rotates a piece manually in quarter turns and wraps at 360 degrees', () {
+    project.addObject();
+    final id = project.objects.single.id;
+
+    expect(project.rotateObject(id), isTrue);
+    expect(project.objects.single.rotationZDegrees, 90);
+    expect(project.objects.single.footprintWidthMm, 40);
+    expect(project.objects.single.footprintDepthMm, 40);
+    project.rotateObject(id);
+    project.rotateObject(id);
+    project.rotateObject(id);
+    expect(project.objects.single.rotationZDegrees, 0);
+    expect(project.rotateObject('missing'), isFalse);
+    expect(() => project.rotateObject(id, degrees: 45), throwsArgumentError);
+  });
+
   test('organizes all pieces inside bed with spacing and no overlap', () {
     for (var i = 0; i < 8; i++) {
       project.addObject();
