@@ -183,4 +183,42 @@ void main() {
       throwsArgumentError,
     );
   });
+  test('creates multiple independent replicas in a spaced grid', () {
+    project.addObject();
+    final source = project.objects.single.copyWith(color: 0xFFFF7043);
+    project.updateDimensions(source.id, widthMm: 20, depthMm: 30, heightMm: 10);
+    final created = project.createReplicas(source.id, quantity: 5, spacingMm: 2.5);
+
+    expect(created, hasLength(5));
+    expect(project.objects, hasLength(6));
+    expect(project.objects.first.id, source.id);
+    expect(created.map((item) => item.id).toSet(), hasLength(5));
+    expect(created.first.name, 'Peça 1 (réplica 1)');
+    expect(created.first.positionXmm, 22.5);
+    expect(created.first.positionYmm, 0);
+    expect(created[1].positionXmm, 22.5);
+    expect(created[1].positionYmm, 32.5);
+    expect(created.every((item) => item.color == source.color), isTrue);
+    expect(created.every((item) => item.widthMm == 20 && item.depthMm == 30 && item.heightMm == 10), isTrue);
+  });
+
+  test('rejects invalid replica counts and spacing without changing project', () {
+    project.addObject();
+    final id = project.objects.single.id;
+    expect(() => project.createReplicas(id, quantity: 0), throwsArgumentError);
+    expect(() => project.createReplicas(id, quantity: 101), throwsArgumentError);
+    expect(() => project.createReplicas(id, quantity: 2, spacingMm: -1), throwsArgumentError);
+    expect(() => project.createReplicas(id, quantity: 2, spacingMm: double.nan), throwsArgumentError);
+    expect(project.objects, hasLength(1));
+  });
+
+  test('does not create replicas for a missing source object', () {
+    project.addObject();
+    var notifications = 0;
+    project.addListener(() => notifications++);
+    expect(project.createReplicas('missing', quantity: 3), isEmpty);
+    expect(project.objects, hasLength(1));
+    expect(notifications, 0);
+  });
+
 }
