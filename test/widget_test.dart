@@ -75,7 +75,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final actionButtons = find.byTooltip('Ações da peça');
-    await tester.ensureVisible(actionButtons.last);
+    await tester.scrollUntilVisible(actionButtons.last, 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(actionButtons.last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mover para cima'));
