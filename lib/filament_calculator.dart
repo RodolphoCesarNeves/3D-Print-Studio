@@ -37,6 +37,16 @@ class FilamentEstimate {
 }
 
 class FilamentCalculator {
+  /// Formats a mass using the most readable unit: kg, g or mg.
+  static String formatMass(double grams, {int decimals = 2}) {
+    if (!grams.isFinite || grams < 0) {
+      throw ArgumentError.value(grams, 'grams', 'must be finite and >= 0');
+    }
+    if (grams >= 1000) return '${(grams / 1000).toStringAsFixed(decimals)} kg';
+    if (grams >= 1) return '${grams.toStringAsFixed(decimals)} g';
+    return '${(grams * 1000).toStringAsFixed(decimals)} mg';
+  }
+
   /// Converts extruded filament length to mass.
   /// Length is in mm, diameter in mm, density in g/cm³.
   static double massFromExtrusion({
