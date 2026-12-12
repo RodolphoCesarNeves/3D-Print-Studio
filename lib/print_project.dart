@@ -14,6 +14,7 @@ class PrintObject {
     this.positionXmm = 0,
     this.positionYmm = 0,
     this.positionZmm = 0,
+    this.rotationZDegrees = 0,
   });
 
   final String id;
@@ -25,6 +26,9 @@ class PrintObject {
   final double positionXmm;
   final double positionYmm;
   final double positionZmm;
+  final double rotationZDegrees;
+  double get footprintWidthMm => rotationZDegrees % 180 == 0 ? widthMm : depthMm;
+  double get footprintDepthMm => rotationZDegrees % 180 == 0 ? depthMm : widthMm;
 
   double get boundingBoxVolumeCm3 =>
       widthMm * depthMm * heightMm / 1000;
@@ -39,6 +43,7 @@ class PrintObject {
     double? positionXmm,
     double? positionYmm,
     double? positionZmm,
+    double? rotationZDegrees,
   }) => PrintObject(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -49,6 +54,7 @@ class PrintObject {
         positionXmm: positionXmm ?? this.positionXmm,
         positionYmm: positionYmm ?? this.positionYmm,
         positionZmm: positionZmm ?? this.positionZmm,
+        rotationZDegrees: rotationZDegrees ?? this.rotationZDegrees,
       );
 }
 
@@ -93,6 +99,19 @@ class PrinterProfile {
         object.depthMm <= depthMm &&
         object.heightMm <= heightMm;
   }
+}
+
+@immutable
+class BedArrangementResult {
+  const BedArrangementResult({
+    required this.success,
+    required this.placedCount,
+    required this.unplacedNames,
+  });
+
+  final bool success;
+  final int placedCount;
+  final List<String> unplacedNames;
 }
 
 class PrintProject extends ChangeNotifier {
@@ -162,6 +181,112 @@ class PrintProject extends ChangeNotifier {
     }
     notifyListeners();
     return List.unmodifiable(created);
+  }
+
+  /// Packs every piece inside the usable bed area using shelf-based
+  /// placement. It tries 90-degree rotations and commits positions only when
+  /// every object fits; a failed attempt leaves the project unchanged.
+  BedArrangementResult arrangeOnBed(
+    PrinterProfile profile, {
+    double marginMm = 3,
+    double spacingMm = 3,
+  }) {
+    if (!marginMm.isFinite || marginMm < 0 ||
+        !spacingMm.isFinite || spacingMm < 0) {
+      throw ArgumentError('Margin and spacing must be finite and non-negative.');
+    }
+    if (_objects.isEmpty) {
+      return const BedArrangementResult(success: true, placedCount: 0, unplacedNames: []);
+    }
+    final usableWidth = profile.widthMm - marginMm * 2;
+    final usableDepth = profile.depthMm - marginMm * 2;
+    if (!usableWidth.isFinite || !usableDepth.isFinite || usableWidth <= 0 || usableDepth <= 0) {
+      return BedArrangementResult(success: false, placedCount: 0, unplacedNames: _objects.map((o) => o.name).toList());
+    }
+    if (_objects.any((o) =>
+        ![o.widthMm, o.depthMm, o.heightMm].every((v) => v.isFinite && v > 0) ||
+        o.heightMm > profile.heightMm)) {
+      final invalid = _objects.where((o) =>
+        ![o.widthMm, o.depthMm, o.heightMm].every((v) => v.isFinite && v > 0) ||
+        o.heightMm > profile.heightMm).map((o) => o.name).toList();
+      return BedArrangementResult(success: false, placedCount: 0, unplacedNames: invalid);
+    }
+
+    final sorted = List<PrintObject>.from(_objects)
+      ..sort((a, b) {
+        final area = (b.widthMm * b.depthMm).compareTo(a.widthMm * a.depthMm);
+        if (area != 0) return area;
+        return math.max(b.widthMm, b.depthMm).compareTo(math.max(a.widthMm, a.depthMm));
+      });
+    final shelves = <({double y, double height, double nextX})>[];
+    final placements = <String, ({double x, double y, double rotation})>{};
+
+    for (final object in sorted) {
+      final orientations = <({double width, double depth, double rotation})>[
+        (width: object.widthMm, depth: object.depthMm, rotation: 0),
+        if (object.widthMm != object.depthMm)
+          (width: object.depthMm, depth: object.widthMm, rotation: 90),
+      ];
+      var bestShelf = -1;
+      ({double width, double depth, double rotation})? bestOrientation;
+      var bestRemainder = double.infinity;
+      for (var i = 0; i < shelves.length; i++) {
+        final shelf = shelves[i];
+        for (final orientation in orientations) {
+          final remaining = profile.widthMm - marginMm - shelf.nextX;
+          if (orientation.depth <= shelf.height &&
+              orientation.width <= remaining + 0.000001) {
+            final remainder = remaining - orientation.width;
+            if (remainder < bestRemainder) {
+              bestShelf = i;
+              bestOrientation = orientation;
+              bestRemainder = remainder;
+            }
+          }
+        }
+      }
+      if (bestShelf >= 0 && bestOrientation != null) {
+        final shelf = shelves[bestShelf];
+        placements[object.id] = (
+          x: shelf.nextX,
+          y: shelf.y,
+          rotation: bestOrientation.rotation,
+        );
+        shelves[bestShelf] = (
+          y: shelf.y,
+          height: shelf.height,
+          nextX: shelf.nextX + bestOrientation.width + spacingMm,
+        );
+        continue;
+      }
+
+      final nextY = shelves.isEmpty
+          ? marginMm
+          : shelves.map((s) => s.y + s.height).reduce(math.max) + spacingMm;
+      final candidates = orientations
+          .where((o) => o.width <= usableWidth && nextY + o.depth <= profile.depthMm - marginMm + 0.000001)
+          .toList()
+        ..sort((a, b) => a.depth.compareTo(b.depth));
+      if (candidates.isEmpty) {
+        final unplaced = sorted.where((o) => !placements.containsKey(o.id)).map((o) => o.name).toList();
+        return BedArrangementResult(success: false, placedCount: placements.length, unplacedNames: unplaced);
+      }
+      final chosen = candidates.first;
+      placements[object.id] = (x: marginMm, y: nextY, rotation: chosen.rotation);
+      shelves.add((y: nextY, height: chosen.depth, nextX: marginMm + chosen.width + spacingMm));
+    }
+
+    for (var i = 0; i < _objects.length; i++) {
+      final object = _objects[i];
+      final placement = placements[object.id]!;
+      _objects[i] = object.copyWith(
+        positionXmm: placement.x,
+        positionYmm: placement.y,
+        rotationZDegrees: placement.rotation,
+      );
+    }
+    notifyListeners();
+    return BedArrangementResult(success: true, placedCount: _objects.length, unplacedNames: const []);
   }
 
   void removeObject(String id) {
