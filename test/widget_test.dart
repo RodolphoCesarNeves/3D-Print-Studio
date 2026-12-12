@@ -1,0 +1,40 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:print_studio/main.dart';
+
+void main() {
+  testWidgets('shows the studio identity, material form and empty project state', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const PrintStudioApp());
+
+    expect(find.text('3D PRINT STUDIO'), findsOneWidget);
+    expect(find.text('MATERIAL E CUSTOS'), findsOneWidget);
+    await tester.ensureVisible(find.text('Sua mesa está vazia'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sua mesa está vazia'), findsOneWidget);
+    expect(find.byIcon(Icons.view_in_ar_rounded), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('adds a sample object from the empty state', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const PrintStudioApp());
+    await tester.ensureVisible(find.text('Adicionar primeira peça'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar primeira peça'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Peça 1'), findsOneWidget);
+    expect(find.text('1 objeto(s) no projeto'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

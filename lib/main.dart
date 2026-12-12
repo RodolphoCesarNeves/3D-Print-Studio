@@ -1,0 +1,502 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'filament_calculator.dart';
+import 'print_project.dart';
+
+void main() => runApp(const PrintStudioApp());
+
+class PrintStudioApp extends StatelessWidget {
+  const PrintStudioApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const seed = Color(0xFF32C5F4);
+    return MaterialApp(
+      title: '3D Print Studio',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.dark,
+          surface: const Color(0xFF111A2A),
+        ),
+        scaffoldBackgroundColor: const Color(0xFF0B1220),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: const Color(0xFF172337),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(15),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(15),
+            borderSide: const BorderSide(color: Color(0xFF29384D)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(15),
+            borderSide: const BorderSide(color: seed, width: 1.5),
+          ),
+        ),
+        cardTheme: CardThemeData(
+          color: const Color(0xFF141F31),
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Color(0xFF26364C)),
+          ),
+        ),
+      ),
+      home: const StudioHomePage(),
+    );
+  }
+}
+
+class StudioHomePage extends StatefulWidget {
+  const StudioHomePage({super.key});
+
+  @override
+  State<StudioHomePage> createState() => _StudioHomePageState();
+}
+
+class _StudioHomePageState extends State<StudioHomePage> {
+  final project = PrintProject();
+  final priceController = TextEditingController(text: '120');
+  final purgeController = TextEditingController(text: '1.5');
+  final changesController = TextEditingController(text: '0');
+  final wasteController = TextEditingController(text: '3');
+  final formKey = GlobalKey<FormState>();
+  FilamentMaterial material = FilamentMaterial.defaults.first;
+  double infillPercent = 20;
+
+  @override
+  void dispose() {
+    project.dispose();
+    priceController.dispose();
+    purgeController.dispose();
+    changesController.dispose();
+    wasteController.dispose();
+    super.dispose();
+  }
+
+  double _number(TextEditingController controller, double fallback) {
+    final value = double.tryParse(controller.text.trim().replaceAll(',', '.'));
+    return value != null && value.isFinite ? value : fallback;
+  }
+
+  int get colorChanges => int.tryParse(changesController.text.trim()) ?? 0;
+
+  FilamentEstimate get estimate {
+    final volume = project.objects.fold<double>(
+      0,
+      (sum, object) => sum + object.boundingBoxVolumeCm3,
+    );
+    // Preview approximation only; actual consumption requires mesh analysis
+    // and slicer extrusion statistics.
+    final effectiveVolume = volume * (0.12 + 0.88 * infillPercent / 100);
+    return FilamentCalculator.estimate(
+      effectiveVolumeCm3: effectiveVolume,
+      material: material,
+      pricePerKg: _number(priceController, 0),
+      purgePerColorChangeGrams: _number(purgeController, 0),
+      colorChanges: colorChanges < 0 ? 0 : colorChanges,
+      wastePercent: _number(wasteController, 0),
+    );
+  }
+
+  String? _validateNumber(String? value, {bool whole = false}) {
+    final parsed = whole
+        ? int.tryParse((value ?? '').trim())
+        : double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+    if (parsed == null || !parsed.isFinite) return 'Informe um número válido';
+    if (parsed < 0) return 'O valor não pode ser negativo';
+    return null;
+  }
+
+  void _refresh() => setState(() {});
+
+  Future<void> _editObject(PrintObject object) async {
+    final width = TextEditingController(text: object.widthMm.toStringAsFixed(1));
+    final depth = TextEditingController(text: object.depthMm.toStringAsFixed(1));
+    final height = TextEditingController(text: object.heightMm.toStringAsFixed(1));
+    final key = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Dimensões • ${object.name}'),
+        content: Form(
+          key: key,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _dimensionField(width, 'Largura X (mm)'),
+              const SizedBox(height: 10),
+              _dimensionField(depth, 'Profundidade Y (mm)'),
+              const SizedBox(height: 10),
+              _dimensionField(height, 'Altura Z (mm)'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (key.currentState!.validate()) Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Salvar dimensões'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true && mounted) {
+      project.updateDimensions(
+        object.id,
+        widthMm: double.parse(width.text.replaceAll(',', '.')),
+        depthMm: double.parse(depth.text.replaceAll(',', '.')),
+        heightMm: double.parse(height.text.replaceAll(',', '.')),
+      );
+      setState(() {});
+    }
+    width.dispose();
+    depth.dispose();
+    height.dispose();
+  }
+
+  Widget _dimensionField(TextEditingController controller, String label) =>
+      TextFormField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(labelText: label),
+        validator: (value) {
+          final number = double.tryParse((value ?? '').replaceAll(',', '.'));
+          if (number == null || !number.isFinite || number <= 0) {
+            return 'Informe um valor maior que zero';
+          }
+          return null;
+        },
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final result = estimate;
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 20,
+        title: const Row(
+          children: [
+            _BrandMark(size: 36),
+            SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('3D PRINT STUDIO', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+                  Text('WORKSPACE • FDM / FFF', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8, color: Colors.white54, letterSpacing: 1.0)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Adicionar objeto',
+            onPressed: () => setState(project.addObject),
+            icon: const Icon(Icons.add_box_rounded),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Form(
+        key: formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            _heroPanel(),
+            const SizedBox(height: 22),
+            _sectionHeading('MATERIAL E CUSTOS', 'Defina o filamento e os parâmetros'),
+            const SizedBox(height: 12),
+            _materialCard(),
+            const SizedBox(height: 22),
+            _sectionHeading('MESA DE IMPRESSÃO', '${project.objects.length} objeto(s) no projeto'),
+            const SizedBox(height: 12),
+            _objectsPanel(),
+            const SizedBox(height: 22),
+            _sectionHeading('RESUMO DO PROJETO', 'Estimativa atualizada automaticamente'),
+            const SizedBox(height: 12),
+            _estimatePanel(result),
+            const SizedBox(height: 14),
+            const Text(
+              'Atenção: cálculo preliminar baseado em volume aproximado. '
+              'O consumo real depende da malha, paredes, suportes e fatiamento.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.5),
+            ),
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => setState(project.addObject),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Nova peça'),
+      ),
+    );
+  }
+
+  Widget _heroPanel() => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF123B58), Color(0xFF20264A), Color(0xFF172237)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(color: const Color(0xFF35617D)),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 340;
+            final copy = const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('SEU PRÓXIMO PROJETO', style: TextStyle(color: Color(0xFF8FE2FF), fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold)),
+                SizedBox(height: 9),
+                Text('Crie. Ajuste.\nImprima.', style: TextStyle(fontSize: 26, height: 1.08, fontWeight: FontWeight.w800)),
+                SizedBox(height: 9),
+                Text('Organize peças e acompanhe custos em um só lugar.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
+              ],
+            );
+            if (compact) return copy;
+            return Row(
+              children: [
+                Expanded(child: copy),
+                const SizedBox(width: 12),
+                const _BrandMark(size: 76),
+              ],
+            );
+          },
+        ),
+      );
+
+  Widget _sectionHeading(String title, String subtitle) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+          const SizedBox(height: 4),
+          Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        ],
+      );
+
+  Widget _materialCard() => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<FilamentMaterial>(
+                initialValue: material,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Material do filamento', prefixIcon: Icon(Icons.recycling_rounded)),
+                items: FilamentMaterial.defaults.map((m) => DropdownMenuItem(
+                  value: m,
+                  child: Text('${m.name}  •  ${m.densityGPerCm3.toStringAsFixed(2)} g/cm³'),
+                )).toList(),
+                onChanged: (value) {
+                  if (value != null) setState(() => material = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _input(priceController, 'Preço por kg', 'R\$', Icons.payments_outlined)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _input(wasteController, 'Perda extra', '%', Icons.trending_up_rounded)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _input(purgeController, 'Purga / troca', 'g', Icons.color_lens_outlined)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _input(changesController, 'Trocas de cor', 'un.', Icons.palette_outlined, whole: true)),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(child: Text('Preenchimento estimado', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12))),
+                  const SizedBox(width: 8),
+                  Text('${infillPercent.round()}%', style: const TextStyle(color: Color(0xFF69D8FF), fontWeight: FontWeight.bold)),
+                ],
+              ),
+              Slider(
+                value: infillPercent,
+                min: 0,
+                max: 100,
+                divisions: 20,
+                label: '${infillPercent.round()}%',
+                onChanged: (value) => setState(() => infillPercent = value),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _input(TextEditingController controller, String label, String suffix, IconData icon, {bool whole = false}) =>
+      TextFormField(
+        controller: controller,
+        keyboardType: TextInputType.numberWithOptions(decimal: !whole),
+        decoration: InputDecoration(
+          labelText: label,
+          suffixText: suffix,
+          prefixIcon: Icon(icon, size: 19),
+        ),
+        validator: (value) => _validateNumber(value, whole: whole),
+        onChanged: (_) => _refresh(),
+      );
+
+  Widget _objectsPanel() => Card(
+        child: ListenableBuilder(
+          listenable: project,
+          builder: (context, _) {
+            if (project.objects.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+                child: Column(
+                  children: [
+                    const Icon(Icons.view_in_ar_rounded, size: 42, color: Color(0xFF6C829E)),
+                    const SizedBox(height: 10),
+                    const Text('Sua mesa está vazia', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 5),
+                    const Text('Adicione uma peça para começar seu projeto.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () => setState(project.addObject),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Adicionar primeira peça'),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return Column(
+              children: [
+                for (final object in project.objects)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+                    leading: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(color: const Color(0xFF1D3C55), borderRadius: BorderRadius.circular(13)),
+                      child: const Icon(Icons.view_in_ar_rounded, color: Color(0xFF79DFFF)),
+                    ),
+                    title: Text(object.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    subtitle: Text(
+                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm',
+                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                    ),
+                    trailing: PopupMenuButton<String>(
+                      tooltip: 'Ações da peça',
+                      onSelected: (value) {
+                        if (value == 'edit') _editObject(object);
+                        if (value == 'clone') setState(() => project.duplicateObject(object));
+                        if (value == 'delete') setState(() => project.removeObject(object.id));
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'edit', child: Text('Editar dimensões')),
+                        PopupMenuItem(value: 'clone', child: Text('Duplicar')),
+                        PopupMenuItem(value: 'delete', child: Text('Excluir')),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+
+  Widget _estimatePanel(FilamentEstimate result) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(child: _statTile('MATERIAL BASE', '${result.modelMassGrams.toStringAsFixed(1)} g', Icons.layers_outlined)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _statTile('PURGA', '${result.purgeMassGrams.toStringAsFixed(1)} g', Icons.color_lens_outlined)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF102E40),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('PESO TOTAL ESTIMADO', style: TextStyle(color: Color(0xFF8FE2FF), fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 5),
+                    Text('${result.totalMassGrams.toStringAsFixed(2)} g', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                    Text('${result.totalMassKg.toStringAsFixed(4)} kg', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Expanded(child: Text('CUSTO APROXIMADO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1, fontSize: 11))),
+                  Text('R\$ ${result.cost.toStringAsFixed(2)}', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Color(0xFF7BE2B2))),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _statTile(String label, String value, IconData icon) => Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(color: const Color(0xFF1A293D), borderRadius: BorderRadius.circular(15)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: const Color(0xFF76DFFF), size: 19),
+            const SizedBox(height: 8),
+            Text(label, style: const TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 0.8)),
+            const SizedBox(height: 3),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          ],
+        ),
+      );
+}
+
+class _BrandMark extends StatelessWidget {
+  const _BrandMark({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.27),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF38D3F5), Color(0xFF4C7CF3)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: const [BoxShadow(color: Color(0x4438BDF8), blurRadius: 18, offset: Offset(0, 7))],
+        ),
+        child: Icon(Icons.view_in_ar_rounded, size: size * 0.57, color: const Color(0xFF071522)),
+      );
+}
