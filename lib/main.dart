@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'filament_calculator.dart';
+import 'filament_spool.dart';
 import 'print_project.dart';
 
 void main() => runApp(const PrintStudioApp());
@@ -63,6 +64,7 @@ class StudioHomePage extends StatefulWidget {
 
 class _StudioHomePageState extends State<StudioHomePage> {
   final project = PrintProject();
+  final spoolInventory = SpoolInventory();
   final priceController = TextEditingController(text: '120');
   final purgeController = TextEditingController(text: '1.5');
   final wasteController = TextEditingController(text: '3');
@@ -73,6 +75,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   @override
   void dispose() {
     project.dispose();
+    spoolInventory.dispose();
     priceController.dispose();
     purgeController.dispose();
     wasteController.dispose();
@@ -111,6 +114,138 @@ class _StudioHomePageState extends State<StudioHomePage> {
   }
 
   void _refresh() => setState(() {});
+
+  Future<void> _addSpool() async {
+    final brand = TextEditingController(text: 'Genérico');
+    final color = TextEditingController();
+    final initial = TextEditingController(text: '1000');
+    final remaining = TextEditingController(text: '1000');
+    final price = TextEditingController(text: '120');
+    final key = GlobalKey<FormState>();
+    var selectedMaterial = material.name;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cadastrar bobina'),
+        content: Form(
+          key: key,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(controller: brand, decoration: const InputDecoration(labelText: 'Marca'), validator: _requiredText),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedMaterial,
+                  decoration: const InputDecoration(labelText: 'Material'),
+                  items: FilamentMaterial.defaults.map((item) => DropdownMenuItem(value: item.name, child: Text(item.name))).toList(),
+                  onChanged: (value) { if (value != null) selectedMaterial = value; },
+                ),
+                const SizedBox(height: 10),
+                TextFormField(controller: color, decoration: const InputDecoration(labelText: 'Cor'), validator: _requiredText),
+                const SizedBox(height: 10),
+                _spoolNumberField(initial, 'Peso inicial (g)', positive: true),
+                const SizedBox(height: 10),
+                _spoolNumberField(remaining, 'Peso restante (g)'),
+                const SizedBox(height: 10),
+                _spoolNumberField(price, 'Preço por kg (R\$)'),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              if (key.currentState!.validate()) {
+                final start = _parseNumber(initial.text);
+                final left = _parseNumber(remaining.text);
+                if (left > start) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('O peso restante não pode superar o peso inicial.')));
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              }
+            },
+            child: const Text('Salvar bobina'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true && mounted) {
+      spoolInventory.add(
+        brand: brand.text,
+        material: selectedMaterial,
+        color: color.text,
+        initialWeightGrams: _parseNumber(initial.text),
+        remainingWeightGrams: _parseNumber(remaining.text),
+        pricePerKg: _parseNumber(price.text),
+      );
+      setState(() {});
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    brand.dispose(); color.dispose(); initial.dispose(); remaining.dispose(); price.dispose();
+  }
+
+  String? _requiredText(String? value) =>
+      (value ?? '').trim().isEmpty ? 'Campo obrigatório' : null;
+
+  double _parseNumber(String value) =>
+      double.tryParse(value.trim().replaceAll(',', '.')) ?? 0;
+
+  Widget _spoolNumberField(TextEditingController controller, String label, {bool positive = false}) =>
+      TextFormField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(labelText: label),
+        validator: (value) {
+          final number = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+          if (number == null || !number.isFinite || (positive ? number <= 0 : number < 0)) {
+            return positive ? 'Informe um valor maior que zero' : 'Informe um valor válido';
+          }
+          return null;
+        },
+      );
+
+  Future<void> _consumeSpool(FilamentSpool spool) async {
+    final amount = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Registrar consumo • ${spool.material}'),
+        content: TextField(
+          controller: amount,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Quantidade consumida (g)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              final grams = _parseNumber(amount.text);
+              if (!grams.isFinite || grams <= 0) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('Informe uma quantidade maior que zero.')));
+                return;
+              }
+              if (grams > spool.remainingWeightGrams) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('Consumo maior que o estoque disponível.')));
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Registrar'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true && mounted) {
+      spoolInventory.consume(spool.id, _parseNumber(amount.text));
+      setState(() {});
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    amount.dispose();
+  }
 
   Future<void> _editObject(PrintObject object) async {
     final name = TextEditingController(text: object.name);
@@ -250,6 +385,10 @@ class _StudioHomePageState extends State<StudioHomePage> {
             _sectionHeading('MATERIAL E CUSTOS', 'Defina o filamento e os parâmetros'),
             const SizedBox(height: 12),
             _materialCard(),
+            const SizedBox(height: 22),
+            _sectionHeading('ESTOQUE DE FILAMENTOS', '${spoolInventory.spools.length} bobina(s) cadastrada(s)'),
+            const SizedBox(height: 12),
+            _spoolInventoryCard(),
             const SizedBox(height: 22),
             _sectionHeading('IMPRESSORA', 'Verificação do volume útil da máquina'),
             const SizedBox(height: 12),
@@ -402,6 +541,83 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ),
         validator: (value) => _validateNumber(value, whole: whole),
         onChanged: (_) => _refresh(),
+      );
+
+  Widget _spoolInventoryCard() => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.inventory_2_outlined, color: Color(0xFF79DFFF)),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(FilamentCalculator.formatMass(spoolInventory.totalRemainingGrams), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                        const Text('FILAMENTO DISPONÍVEL', style: TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)),
+                      ],
+                    ),
+                  ),
+                  Text('R\$ ${spoolInventory.totalRemainingValue.toStringAsFixed(2)}', style: const TextStyle(color: Color(0xFF7BE2B2), fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (spoolInventory.spools.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Text('Nenhuma bobina cadastrada. Registre suas bobinas para acompanhar o estoque.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                ),
+              for (final spool in spoolInventory.spools)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text('${spool.brand} • ${spool.material} • ${spool.color}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                          PopupMenuButton<String>(
+                            tooltip: 'Ações da bobina',
+                            onSelected: (value) {
+                              if (value == 'consume') _consumeSpool(spool);
+                              if (value == 'delete') setState(() => spoolInventory.remove(spool.id));
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'consume', child: Text('Registrar consumo')),
+                              PopupMenuItem(value: 'delete', child: Text('Excluir bobina')),
+                            ],
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(child: LinearProgressIndicator(value: (spool.remainingPercent / 100).clamp(0.0, 1.0).toDouble(), minHeight: 7, borderRadius: BorderRadius.circular(8))),
+                          const SizedBox(width: 10),
+                          Text('${spool.remainingPercent.toStringAsFixed(0)}%', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text('${FilamentCalculator.formatMass(spool.remainingWeightGrams)} de ${FilamentCalculator.formatMass(spool.initialWeightGrams)} • R\$ ${spool.pricePerKg.toStringAsFixed(2)}/kg', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _addSpool,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Cadastrar bobina'),
+                ),
+              ),
+              const Text('O estoque é mantido nesta sessão; sincronização e persistência serão implementadas posteriormente.', style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4)),
+            ],
+          ),
+        ),
       );
 
   Widget _printerCompatibilityCard() {

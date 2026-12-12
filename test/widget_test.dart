@@ -21,6 +21,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('registers a filament spool and displays its remaining stock', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4800);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const PrintStudioApp());
+    await tester.ensureVisible(find.text('Cadastrar bobina'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cadastrar bobina'));
+    await tester.pumpAndSettle();
+
+    final dialogFields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(dialogFields.at(0), 'Minha marca');
+    await tester.enterText(dialogFields.at(1), 'Preto');
+    await tester.enterText(dialogFields.at(2), '1000');
+    await tester.enterText(dialogFields.at(3), '750');
+    await tester.enterText(dialogFields.at(4), '120');
+    await tester.tap(find.text('Salvar bobina'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Minha marca'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
+    expect(find.textContaining('750.00 g'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('adds a sample object from the empty state', (tester) async {
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
