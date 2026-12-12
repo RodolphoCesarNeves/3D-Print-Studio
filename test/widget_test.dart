@@ -178,6 +178,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('rotates a piece from its actions menu', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4800);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const PrintStudioApp());
+    await tester.tap(find.text('Nova peça'));
+    await tester.pumpAndSettle();
+    final actions = find.byTooltip('Ações da peça').first;
+    await tester.ensureVisible(actions);
+    await tester.pumpAndSettle();
+    await tester.tap(actions);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Girar 90° na mesa'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Girada 90°'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('organizes all pieces with the print bed action', (tester) async {
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;

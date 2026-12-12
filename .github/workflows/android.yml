@@ -47,6 +47,8 @@ jobs:
           </vector>
           EOF
           sed -i 's|@mipmap/ic_launcher|@drawable/ic_launcher_3d|' android/app/src/main/AndroidManifest.xml
+      - name: Skip unused Android NDK download
+        run: sed -i '/ndkVersion = flutter.ndkVersion/d' android/app/build.gradle.kts
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze

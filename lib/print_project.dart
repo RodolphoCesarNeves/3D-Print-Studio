@@ -315,6 +315,22 @@ class PrintProject extends ChangeNotifier {
     return BedArrangementResult(success: true, placedCount: _objects.length, unplacedNames: const []);
   }
 
+  /// Rotates a piece clockwise in 90-degree increments on the virtual bed.
+  /// Returns false for an unknown ID and rejects non-quarter-turn angles.
+  bool rotateObject(String id, {double degrees = 90}) {
+    if (!degrees.isFinite || degrees == 0 || degrees % 90 != 0) {
+      throw ArgumentError.value(degrees, 'degrees', 'must be a non-zero multiple of 90');
+    }
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0) return false;
+    final normalized = (_objects[index].rotationZDegrees + degrees) % 360;
+    _objects[index] = _objects[index].copyWith(
+      rotationZDegrees: normalized < 0 ? normalized + 360 : normalized,
+    );
+    notifyListeners();
+    return true;
+  }
+
   void removeObject(String id) {
     final previousLength = _objects.length;
     _objects.removeWhere((object) => object.id == id);
