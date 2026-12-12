@@ -1,0 +1,89 @@
+import 'package:flutter/foundation.dart';
+
+@immutable
+class PrintObject {
+  const PrintObject({
+    required this.id,
+    required this.name,
+    required this.widthMm,
+    required this.depthMm,
+    required this.heightMm,
+    this.color = 0xFF4FC3F7,
+  });
+
+  final String id;
+  final String name;
+  final double widthMm;
+  final double depthMm;
+  final double heightMm;
+  final int color;
+
+  double get boundingBoxVolumeCm3 =>
+      widthMm * depthMm * heightMm / 1000;
+
+  PrintObject copyWith({
+    String? id,
+    String? name,
+    double? widthMm,
+    double? depthMm,
+    double? heightMm,
+    int? color,
+  }) => PrintObject(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        widthMm: widthMm ?? this.widthMm,
+        depthMm: depthMm ?? this.depthMm,
+        heightMm: heightMm ?? this.heightMm,
+        color: color ?? this.color,
+      );
+}
+
+class PrintProject extends ChangeNotifier {
+  final List<PrintObject> _objects = <PrintObject>[];
+  List<PrintObject> get objects => List.unmodifiable(_objects);
+
+  void addObject() {
+    final number = _objects.length + 1;
+    _objects.add(PrintObject(
+      id: 'object-$number',
+      name: 'Peça $number',
+      widthMm: 40,
+      depthMm: 40,
+      heightMm: 40,
+    ));
+    notifyListeners();
+  }
+
+  void duplicateObject(PrintObject object) {
+    final copyNumber = _objects.length + 1;
+    _objects.add(object.copyWith(
+      id: 'object-$copyNumber',
+      name: '${object.name} (cópia)',
+    ));
+    notifyListeners();
+  }
+
+  void removeObject(String id) {
+    _objects.removeWhere((object) => object.id == id);
+    notifyListeners();
+  }
+
+  void updateDimensions(
+    String id, {
+    required double widthMm,
+    required double depthMm,
+    required double heightMm,
+  }) {
+    if ([widthMm, depthMm, heightMm].any((v) => !v.isFinite || v <= 0)) {
+      throw ArgumentError('All dimensions must be finite and greater than zero.');
+    }
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0) return;
+    _objects[index] = _objects[index].copyWith(
+      widthMm: widthMm,
+      depthMm: depthMm,
+      heightMm: heightMm,
+    );
+    notifyListeners();
+  }
+}
