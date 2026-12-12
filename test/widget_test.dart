@@ -62,4 +62,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('moves a piece up from the actions menu', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const PrintStudioApp());
+    await tester.tap(find.text('Nova peça'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nova peça'));
+    await tester.pumpAndSettle();
+
+    final actionButtons = find.byTooltip('Ações da peça');
+    await tester.ensureVisible(actionButtons.last);
+    await tester.tap(actionButtons.last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mover para cima'));
+    await tester.pumpAndSettle();
+
+    final pieceTiles = tester.widgetList<ListTile>(find.byType(ListTile)).where(
+      (tile) => tile.title is Text && ((tile.title as Text).data ?? '').startsWith('Peça '),
+    ).toList();
+    expect((pieceTiles.first.title as Text).data, 'Peça 2');
+    expect((pieceTiles.last.title as Text).data, 'Peça 1');
+    expect(tester.takeException(), isNull);
+  });
 }
