@@ -110,7 +110,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ? int.tryParse((value ?? '').trim())
         : double.tryParse((value ?? '').trim().replaceAll(',', '.'));
     if (parsed == null || !parsed.isFinite) return 'Informe um número válido';
-    if (parsed < 0 return 'O valor não pode ser negativo';
+    if (parsed < 0) return 'O valor não pode ser negativo';
     return null;
   }
 
