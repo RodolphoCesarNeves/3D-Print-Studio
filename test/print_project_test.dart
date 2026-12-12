@@ -31,6 +31,14 @@ void main() {
     expect(project.objects.first.boundingBoxVolumeCm3, 100);
   });
 
+  test('aggregates volume across every piece in the project', () {
+    project.addObject();
+    project.addObject();
+    project.updateDimensions(project.objects.first.id, widthMm: 100, depthMm: 50, heightMm: 20);
+    project.updateDimensions(project.objects.last.id, widthMm: 20, depthMm: 20, heightMm: 20);
+    expect(project.totalBoundingBoxVolumeCm3, 108);
+  });
+
   test('renames an object and trims surrounding whitespace', () {
     project.addObject();
     final id = project.objects.first.id;
