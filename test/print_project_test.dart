@@ -196,8 +196,10 @@ void main() {
     expect(created.first.name, 'Peça 1 (réplica 1)');
     expect(created.first.positionXmm, 22.5);
     expect(created.first.positionYmm, 0);
-    expect(created[1].positionXmm, 22.5);
-    expect(created[1].positionYmm, 32.5);
+    expect(created[1].positionXmm, 45);
+    expect(created[1].positionYmm, 0);
+    expect(created[3].positionXmm, 22.5);
+    expect(created[3].positionYmm, 32.5);
     expect(created.every((item) => item.color == source.color), isTrue);
     expect(created.every((item) => item.widthMm == 20 && item.depthMm == 30 && item.heightMm == 10), isTrue);
   });
