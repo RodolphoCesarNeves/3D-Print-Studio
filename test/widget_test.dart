@@ -146,4 +146,36 @@ void main() {
     expect((pieceTiles.last.title as Text).data, 'Peça 1');
     expect(tester.takeException(), isNull);
   });
+  testWidgets('creates replicas from a selected piece action menu', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4800);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const PrintStudioApp());
+    await tester.tap(find.text('Nova peça'));
+    await tester.pumpAndSettle();
+
+    final actions = find.byTooltip('Ações da peça').first;
+    await tester.ensureVisible(actions);
+    await tester.pumpAndSettle();
+    await tester.tap(actions);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Criar várias réplicas...'));
+    await tester.pumpAndSettle();
+
+    final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextFormField));
+    await tester.enterText(fields.at(0), '3');
+    await tester.enterText(fields.at(1), '4');
+    await tester.tap(find.text('Criar réplicas'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('4 objeto(s) no projeto'), findsOneWidget);
+    expect(find.text('Peça 1 (réplica 1)'), findsOneWidget);
+    expect(find.text('Peça 1 (réplica 2)'), findsOneWidget);
+    expect(find.text('Peça 1 (réplica 3)'), findsOneWidget);
+    expect(find.textContaining('3 réplica(s) criada(s)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
