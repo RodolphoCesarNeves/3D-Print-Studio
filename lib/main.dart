@@ -118,6 +118,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   void _refresh() => setState(() {});
 
   Future<void> _editObject(PrintObject object) async {
+    final name = TextEditingController(text: object.name);
     final width = TextEditingController(text: object.widthMm.toStringAsFixed(1));
     final depth = TextEditingController(text: object.depthMm.toStringAsFixed(1));
     final height = TextEditingController(text: object.heightMm.toStringAsFixed(1));
@@ -131,6 +132,16 @@ class _StudioHomePageState extends State<StudioHomePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              TextFormField(
+                controller: name,
+                textCapitalization: TextCapitalization.sentences,
+                maxLength: 48,
+                decoration: const InputDecoration(labelText: 'Nome da peça'),
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? 'Informe um nome para a peça'
+                    : null,
+              ),
+              const SizedBox(height: 10),
               _dimensionField(width, 'Largura X (mm)'),
               const SizedBox(height: 10),
               _dimensionField(depth, 'Profundidade Y (mm)'),
@@ -154,6 +165,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       ),
     );
     if (saved == true && mounted) {
+      project.renameObject(object.id, name.text);
       project.updateDimensions(
         object.id,
         widthMm: double.parse(width.text.replaceAll(',', '.')),
@@ -162,6 +174,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       );
       setState(() {});
     }
+    name.dispose();
     width.dispose();
     depth.dispose();
     height.dispose();
