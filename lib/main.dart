@@ -65,7 +65,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final project = PrintProject();
   final priceController = TextEditingController(text: '120');
   final purgeController = TextEditingController(text: '1.5');
-  final changesController = TextEditingController(text: '0');
   final wasteController = TextEditingController(text: '3');
   final formKey = GlobalKey<FormState>();
   FilamentMaterial material = FilamentMaterial.defaults.first;
@@ -76,7 +75,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
     project.dispose();
     priceController.dispose();
     purgeController.dispose();
-    changesController.dispose();
     wasteController.dispose();
     super.dispose();
   }
@@ -86,7 +84,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     return value != null && value.isFinite ? value : fallback;
   }
 
-  int get colorChanges => int.tryParse(changesController.text.trim()) ?? 0;
+  int get colorChanges => project.colorChangeCount;
 
   FilamentEstimate get estimate {
     final volume = project.objects.fold<double>(
@@ -122,6 +120,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     final width = TextEditingController(text: object.widthMm.toStringAsFixed(1));
     final depth = TextEditingController(text: object.depthMm.toStringAsFixed(1));
     final height = TextEditingController(text: object.heightMm.toStringAsFixed(1));
+    var selectedColor = object.color;
     final key = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
@@ -140,6 +139,22 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 validator: (value) => (value ?? '').trim().isEmpty
                     ? 'Informe um nome para a peça'
                     : null,
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int>(
+                initialValue: selectedColor,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Cor do filamento'),
+                items: const [
+                  DropdownMenuItem(value: 0xFF4FC3F7, child: Text('Azul')),
+                  DropdownMenuItem(value: 0xFFFF7043, child: Text('Laranja')),
+                  DropdownMenuItem(value: 0xFF66BB6A, child: Text('Verde')),
+                  DropdownMenuItem(value: 0xFFFFCA28, child: Text('Amarelo')),
+                  DropdownMenuItem(value: 0xFFAB80F5, child: Text('Roxo')),
+                  DropdownMenuItem(value: 0xFFECEFF1, child: Text('Branco')),
+                  DropdownMenuItem(value: 0xFF263238, child: Text('Preto')),
+                ],
+                onChanged: (value) { if (value != null) selectedColor = value; },
               ),
               const SizedBox(height: 10),
               _dimensionField(width, 'Largura X (mm)'),
@@ -166,6 +181,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
     if (saved == true && mounted) {
       project.renameObject(object.id, name.text);
+      project.updateObjectColor(object.id, selectedColor);
       project.updateDimensions(
         object.id,
         widthMm: double.parse(width.text.replaceAll(',', '.')),
@@ -339,7 +355,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 children: [
                   Expanded(child: _input(purgeController, 'Purga / troca', 'g', Icons.color_lens_outlined)),
                   const SizedBox(width: 10),
-                  Expanded(child: _input(changesController, 'Trocas de cor', 'un.', Icons.palette_outlined, whole: true)),
+                  Expanded(child: _colorChangeSummary()),
                 ],
               ),
               const SizedBox(height: 18),
@@ -362,6 +378,16 @@ class _StudioHomePageState extends State<StudioHomePage> {
             ],
           ),
         ),
+      );
+
+  Widget _colorChangeSummary() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+        decoration: BoxDecoration(color: const Color(0xFF172337), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF29384D))),
+        child: Row(children: [
+          const Icon(Icons.palette_outlined, size: 19, color: Color(0xFF79DFFF)),
+          const SizedBox(width: 8),
+          Expanded(child: Text('$colorChanges troca(s) automática(s)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+        ]),
       );
 
   Widget _input(TextEditingController controller, String label, String suffix, IconData icon, {bool whole = false}) =>
@@ -409,8 +435,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     leading: Container(
                       width: 42,
                       height: 42,
-                      decoration: BoxDecoration(color: const Color(0xFF1D3C55), borderRadius: BorderRadius.circular(13)),
-                      child: const Icon(Icons.view_in_ar_rounded, color: Color(0xFF79DFFF)),
+                      decoration: BoxDecoration(color: Color(object.color).withValues(alpha: 0.22), borderRadius: BorderRadius.circular(13), border: Border.all(color: Color(object.color))),
+                      child: Icon(Icons.view_in_ar_rounded, color: Color(object.color)),
                     ),
                     title: Text(object.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                     subtitle: Text(
@@ -462,8 +488,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   children: [
                     const Text('PESO TOTAL ESTIMADO', style: TextStyle(color: Color(0xFF8FE2FF), fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 5),
-                    Text('${result.totalMassGrams.toStringAsFixed(2)} g', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                    Text('${result.totalMassKg.toStringAsFixed(4)} kg', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                    Text(FilamentCalculator.formatMass(result.totalMassGrams), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                    Text('${result.totalMassGrams.toStringAsFixed(3)} g  •  ${result.totalMassKg.toStringAsFixed(5)} kg', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                   ],
                 ),
               ),
