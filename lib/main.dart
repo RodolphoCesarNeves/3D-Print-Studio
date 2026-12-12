@@ -803,6 +803,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       tooltip: 'Ações da peça',
                       onSelected: (value) {
                         if (value == 'edit') _editObject(object);
+                        if (value == 'rotate') setState(() => project.rotateObject(object.id));
                         if (value == 'clone') setState(() => project.duplicateObject(object));
                         if (value == 'replicas') _replicateObject(object);
                         if (value == 'delete') setState(() => project.removeObject(object.id));
@@ -815,6 +816,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                           PopupMenuItem(value: 'up', enabled: index > 0, child: const Text('Mover para cima')),
                           PopupMenuItem(value: 'down', enabled: index >= 0 && index < project.objects.length - 1, child: const Text('Mover para baixo')),
                           const PopupMenuDivider(),
+                          const PopupMenuItem(value: 'rotate', child: Text('Girar 90° na mesa')),
                           const PopupMenuItem(value: 'edit', child: Text('Editar dimensões')),
                           const PopupMenuItem(value: 'clone', child: Text('Duplicar 1 cópia')),
                           const PopupMenuItem(value: 'replicas', child: Text('Criar várias réplicas...')),
