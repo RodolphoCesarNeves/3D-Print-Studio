@@ -494,7 +494,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     ),
                     title: Text(object.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                     subtitle: Text(
-                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm  •  ${FilamentCalculator.formatMass(object.boundingBoxVolumeCm3 * (0.12 + 0.88 * infillPercent / 100) * material.densityGPerCm3, decimals: 1)}',
+                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm  •  ${FilamentCalculator.formatMass(object.boundingBoxVolumeCm3 * (0.12 + 0.88 * infillPercent / 100) * material.densityGPerCm3, decimals: 1)}${PrinterProfile.ad5x.fits(object) ? '' : '  •  EXCEDE AD5X'}',
                       style: const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                     trailing: PopupMenuButton<String>(
