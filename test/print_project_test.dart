@@ -228,11 +228,12 @@ void main() {
   test('rotates a piece manually in quarter turns and wraps at 360 degrees', () {
     project.addObject();
     final id = project.objects.single.id;
+    project.updateDimensions(id, widthMm: 30, depthMm: 20, heightMm: 10);
 
     expect(project.rotateObject(id), isTrue);
     expect(project.objects.single.rotationZDegrees, 90);
-    expect(project.objects.single.footprintWidthMm, 40);
-    expect(project.objects.single.footprintDepthMm, 40);
+    expect(project.objects.single.footprintWidthMm, 20);
+    expect(project.objects.single.footprintDepthMm, 30);
     project.rotateObject(id);
     project.rotateObject(id);
     project.rotateObject(id);
