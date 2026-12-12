@@ -125,6 +125,32 @@ class PrintProject extends ChangeNotifier {
   List<PrintObject> objectsOutsideBuildVolume(PrinterProfile profile) =>
       List.unmodifiable(_objects.where((object) => !profile.fits(object)));
 
+  /// Pieces whose footprint or position exceeds the usable bed rectangle.
+  List<PrintObject> objectsOutsideBed(PrinterProfile profile) => List.unmodifiable(
+    _objects.where((o) =>
+      ![o.positionXmm, o.positionYmm, o.footprintWidthMm, o.footprintDepthMm].every((v) => v.isFinite) ||
+      o.positionXmm < 0 || o.positionYmm < 0 ||
+      o.positionXmm + o.footprintWidthMm > profile.widthMm + 0.000001 ||
+      o.positionYmm + o.footprintDepthMm > profile.depthMm + 0.000001),
+  );
+
+  /// Returns pairs of object IDs whose projected rectangles overlap.
+  List<(String, String)> overlappingObjects() {
+    final overlaps = <(String, String)>[];
+    for (var i = 0; i < _objects.length; i++) {
+      final a = _objects[i];
+      for (var j = i + 1; j < _objects.length; j++) {
+        final b = _objects[j];
+        final separated = a.positionXmm + a.footprintWidthMm <= b.positionXmm ||
+            b.positionXmm + b.footprintWidthMm <= a.positionXmm ||
+            a.positionYmm + a.footprintDepthMm <= b.positionYmm ||
+            b.positionYmm + b.footprintDepthMm <= a.positionYmm;
+        if (!separated) overlaps.add((a.id, b.id));
+      }
+    }
+    return List.unmodifiable(overlaps);
+  }
+
   /// Counts color transitions in the current object order.
   int get colorChangeCount {
     var changes = 0;
