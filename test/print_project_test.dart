@@ -142,6 +142,39 @@ void main() {
     expect(outside.single.id, ids[1]);
   });
 
+
+  test('rejects malformed geometry when checking printer compatibility', () {
+    const profile = PrinterProfile.ad5x;
+    const invalidObjects = [
+      PrintObject(id: 'zero', name: 'Zero', widthMm: 0, depthMm: 10, heightMm: 10),
+      PrintObject(id: 'negative', name: 'Negative', widthMm: -1, depthMm: 10, heightMm: 10),
+      PrintObject(id: 'nan', name: 'NaN', widthMm: double.nan, depthMm: 10, heightMm: 10),
+      PrintObject(id: 'infinite', name: 'Infinite', widthMm: 10, depthMm: double.infinity, heightMm: 10),
+    ];
+
+    for (final object in invalidObjects) {
+      expect(profile.fits(object), isFalse, reason: object.id);
+    }
+  });
+
+  test('rejects an invalid printer profile', () {
+    const invalidProfile = PrinterProfile(
+      name: 'Invalid',
+      widthMm: double.nan,
+      depthMm: 220,
+      heightMm: 220,
+    );
+    const validObject = PrintObject(
+      id: 'valid',
+      name: 'Valid',
+      widthMm: 10,
+      depthMm: 10,
+      heightMm: 10,
+    );
+
+    expect(invalidProfile.fits(validObject), isFalse);
+  });
+
   test('rejects invalid dimensions', () {
     project.addObject();
     final id = project.objects.first.id;
