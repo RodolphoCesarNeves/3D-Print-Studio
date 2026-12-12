@@ -185,8 +185,10 @@ void main() {
   });
   test('creates multiple independent replicas in a spaced grid', () {
     project.addObject();
-    final source = project.objects.single.copyWith(color: 0xFFFF7043);
-    project.updateDimensions(source.id, widthMm: 20, depthMm: 30, heightMm: 10);
+    final sourceId = project.objects.single.id;
+    project.updateObjectColor(sourceId, 0xFFFF7043);
+    project.updateDimensions(sourceId, widthMm: 20, depthMm: 30, heightMm: 10);
+    final source = project.objects.single;
     final created = project.createReplicas(source.id, quantity: 5, spacingMm: 2.5);
 
     expect(created, hasLength(5));
