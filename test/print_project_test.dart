@@ -31,6 +31,33 @@ void main() {
     expect(project.objects.first.boundingBoxVolumeCm3, 100);
   });
 
+  test('renames an object and trims surrounding whitespace', () {
+    project.addObject();
+    final id = project.objects.first.id;
+    project.renameObject(id, '  Suporte da mesa  ');
+    expect(project.objects.first.name, 'Suporte da mesa');
+  });
+
+  test('rejects an empty object name', () {
+    project.addObject();
+    final id = project.objects.first.id;
+    expect(() => project.renameObject(id, '   '), throwsArgumentError);
+    expect(project.objects.first.name, 'Peça 1');
+  });
+
+  test('ignores removal and duplication of unknown objects', () {
+    project.addObject();
+    final original = project.objects.single;
+    var notifications = 0;
+    project.addListener(() => notifications++);
+
+    project.removeObject('missing');
+    project.duplicateObject(original.copyWith(id: 'missing'));
+
+    expect(project.objects, hasLength(1));
+    expect(notifications, 0);
+  });
+
   test('rejects invalid dimensions', () {
     project.addObject();
     final id = project.objects.first.id;
