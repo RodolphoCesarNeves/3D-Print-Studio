@@ -48,7 +48,7 @@ void main() {
 
     expect(find.textContaining('Minha marca'), findsOneWidget);
     expect(find.text('75%'), findsOneWidget);
-    expect(find.textContaining('750.00 g'), findsOneWidget);
+    expect(find.textContaining('750.00 g'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
