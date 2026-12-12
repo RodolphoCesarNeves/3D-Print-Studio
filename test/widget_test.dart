@@ -178,4 +178,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('organizes all pieces with the print bed action', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4800);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const PrintStudioApp());
+    await tester.tap(find.text('Nova peça'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nova peça'));
+    await tester.pumpAndSettle();
+
+    final organizeButton = find.text('Organizar todas as peças na mesa');
+    await tester.ensureVisible(organizeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(organizeButton);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('2 peça(s) organizadas'), findsOneWidget);
+    expect(find.textContaining('Mesa X 3.0 / Y 3.0 mm'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
 }
