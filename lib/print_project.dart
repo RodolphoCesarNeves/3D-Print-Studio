@@ -66,8 +66,9 @@ class PrintProject extends ChangeNotifier {
   }
 
   void removeObject(String id) {
-    final removed = _objects.removeWhere((object) => object.id == id);
-    if (removed > 0) notifyListeners();
+    final previousLength = _objects.length;
+    _objects.removeWhere((object) => object.id == id);
+    if (_objects.length != previousLength) notifyListeners();
   }
 
   void renameObject(String id, String name) {
