@@ -174,6 +174,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
       );
       setState(() {});
     }
+    // Keep controllers alive until the dialog route finishes its exit animation.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     name.dispose();
     width.dispose();
     depth.dispose();
