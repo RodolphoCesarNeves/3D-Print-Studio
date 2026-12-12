@@ -288,7 +288,7 @@ class PrintProject extends ChangeNotifier {
 
       final nextY = shelves.isEmpty
           ? marginMm
-          : shelves.map((s) => s.y + s.height).reduce(math.max) + spacingMm;
+          : shelves.map((s) => s.y + s.height).reduce((a, b) => a > b ? a : b) + spacingMm;
       final candidates = orientations
           .where((o) => o.width <= usableWidth && nextY + o.depth <= profile.depthMm - marginMm + 0.000001)
           .toList()
