@@ -83,7 +83,7 @@ void main() {
     await tester.tap(find.text('Salvar dimensões'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('EXCEDE AD5X'));
+    await tester.ensureVisible(find.textContaining('EXCEDE AD5X'));
     expect(find.textContaining('excedem uma ou mais dimensões'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
