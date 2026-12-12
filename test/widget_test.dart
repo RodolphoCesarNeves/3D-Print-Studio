@@ -4,8 +4,8 @@ import 'package:print_studio/main.dart';
 
 void main() {
   testWidgets('shows the studio identity, material form and empty project state', (tester) async {
-    await tester.view.setPhysicalSize(const Size(1080, 2400));
-    await tester.view.setDevicePixelRatio(3);
+    await tester.view.physicalSize = const Size(1080, 2400);
+    await tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
