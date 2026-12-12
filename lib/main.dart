@@ -87,10 +87,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   int get colorChanges => project.colorChangeCount;
 
   FilamentEstimate get estimate {
-    final volume = project.objects.fold<double>(
-      0,
-      (sum, object) => sum + object.boundingBoxVolumeCm3,
-    );
+    final volume = project.totalBoundingBoxVolumeCm3;
     // Preview approximation only; actual consumption requires mesh analysis
     // and slicer extrusion statistics.
     final effectiveVolume = volume * (0.12 + 0.88 * infillPercent / 100);
@@ -440,7 +437,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     ),
                     title: Text(object.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                     subtitle: Text(
-                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm',
+                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm  •  ${FilamentCalculator.formatMass(object.boundingBoxVolumeCm3 * (0.12 + 0.88 * infillPercent / 100) * material.densityGPerCm3, decimals: 1)}',
                       style: const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                     trailing: PopupMenuButton<String>(
@@ -470,9 +467,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
             children: [
               Row(
                 children: [
-                  Expanded(child: _statTile('MATERIAL BASE', '${result.modelMassGrams.toStringAsFixed(1)} g', Icons.layers_outlined)),
+                  Expanded(child: _statTile('MATERIAL BASE', FilamentCalculator.formatMass(result.modelMassGrams), Icons.layers_outlined)),
                   const SizedBox(width: 10),
-                  Expanded(child: _statTile('PURGA', '${result.purgeMassGrams.toStringAsFixed(1)} g', Icons.color_lens_outlined)),
+                  Expanded(child: _statTile('PURGA', FilamentCalculator.formatMass(result.purgeMassGrams), Icons.color_lens_outlined)),
                 ],
               ),
               const SizedBox(height: 10),
