@@ -189,14 +189,17 @@ class _StudioHomePageState extends State<StudioHomePage> {
         titleSpacing: 20,
         title: const Row(
           children: [
-            _BrandMark(size: 38),
-            SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('3D PRINT STUDIO', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
-                Text('WORKSPACE • FDM / FFF', style: TextStyle(fontSize: 9, color: Colors.white54, letterSpacing: 1.4)),
-              ],
+            _BrandMark(size: 36),
+            SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('3D PRINT STUDIO', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+                  Text('WORKSPACE • FDM / FFF', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8, color: Colors.white54, letterSpacing: 1.0)),
+                ],
+              ),
             ),
           ],
         ),
@@ -328,7 +331,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Preenchimento estimado', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                  const Expanded(child: Text('Preenchimento estimado', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12))),
+                  const SizedBox(width: 8),
                   Text('${infillPercent.round()}%', style: const TextStyle(color: Color(0xFF69D8FF), fontWeight: FontWeight.bold)),
                 ],
               ),
