@@ -118,6 +118,30 @@ void main() {
     expect(notifications, 0);
   });
 
+  test('AD5X accepts dimensions at the limit and rejects any exceeded axis', () {
+    const profile = PrinterProfile.ad5x;
+    const within = PrintObject(id: 'within', name: 'Dentro', widthMm: 220, depthMm: 220, heightMm: 220);
+    const tooWide = PrintObject(id: 'wide', name: 'Largo', widthMm: 220.1, depthMm: 100, heightMm: 100);
+    const tooDeep = PrintObject(id: 'deep', name: 'Profundo', widthMm: 100, depthMm: 220.1, heightMm: 100);
+    const tooTall = PrintObject(id: 'tall', name: 'Alto', widthMm: 100, depthMm: 100, heightMm: 220.1);
+
+    expect(profile.fits(within), isTrue);
+    expect(profile.fits(tooWide), isFalse);
+    expect(profile.fits(tooDeep), isFalse);
+    expect(profile.fits(tooTall), isFalse);
+  });
+
+  test('lists only pieces outside selected printer build volume', () {
+    project.addObject();
+    project.addObject();
+    final ids = project.objects.map((piece) => piece.id).toList();
+    project.updateDimensions(ids[1], widthMm: 221, depthMm: 40, heightMm: 40);
+
+    final outside = project.objectsOutsideBuildVolume(PrinterProfile.ad5x);
+    expect(outside, hasLength(1));
+    expect(outside.single.id, ids[1]);
+  });
+
   test('rejects invalid dimensions', () {
     project.addObject();
     final id = project.objects.first.id;

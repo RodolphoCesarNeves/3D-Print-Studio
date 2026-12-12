@@ -251,6 +251,10 @@ class _StudioHomePageState extends State<StudioHomePage> {
             const SizedBox(height: 12),
             _materialCard(),
             const SizedBox(height: 22),
+            _sectionHeading('IMPRESSORA', 'Verificação do volume útil da máquina'),
+            const SizedBox(height: 12),
+            _printerCompatibilityCard(),
+            const SizedBox(height: 22),
             _sectionHeading('MESA DE IMPRESSÃO', '${project.objects.length} objeto(s) no projeto'),
             const SizedBox(height: 12),
             _objectsPanel(),
@@ -400,6 +404,59 @@ class _StudioHomePageState extends State<StudioHomePage> {
         onChanged: (_) => _refresh(),
       );
 
+  Widget _printerCompatibilityCard() {
+    final profile = PrinterProfile.ad5x;
+    final outside = project.objectsOutsideBuildVolume(profile);
+    final fitsAll = outside.isEmpty;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.print_rounded, color: Color(0xFF79DFFF), size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(profile.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text('${profile.widthMm.toInt()} × ${profile.depthMm.toInt()} × ${profile.heightMm.toInt()} mm', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    ],
+                  ),
+                ),
+                Icon(fitsAll ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+                    color: fitsAll ? const Color(0xFF7BE2B2) : const Color(0xFFFFB74D)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              fitsAll
+                  ? (project.objects.isEmpty ? 'Adicione peças para verificar a compatibilidade.' : 'Todas as peças cabem no volume nominal da AD5X.')
+                  : '${outside.length} peça(s) excedem uma ou mais dimensões da área útil.',
+              style: TextStyle(color: fitsAll ? Colors.white70 : const Color(0xFFFFC46B), fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            for (final object in outside)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '• ${object.name}: ${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm',
+                  style: const TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ),
+            const SizedBox(height: 8),
+            const Text(
+              'Verificação dimensional preliminar: ainda não considera rotação, posição na mesa, brim, suportes ou folgas de segurança.',
+              style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _objectsPanel() => Card(
         child: ListenableBuilder(
           listenable: project,
@@ -437,7 +494,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     ),
                     title: Text(object.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                     subtitle: Text(
-                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm  •  ${FilamentCalculator.formatMass(object.boundingBoxVolumeCm3 * (0.12 + 0.88 * infillPercent / 100) * material.densityGPerCm3, decimals: 1)}',
+                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm  •  ${FilamentCalculator.formatMass(object.boundingBoxVolumeCm3 * (0.12 + 0.88 * infillPercent / 100) * material.densityGPerCm3, decimals: 1)}${PrinterProfile.ad5x.fits(object) ? '' : '  •  EXCEDE AD5X'}',
                       style: const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                     trailing: PopupMenuButton<String>(

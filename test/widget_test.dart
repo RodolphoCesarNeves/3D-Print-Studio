@@ -5,7 +5,7 @@ import 'package:print_studio/main.dart';
 
 void main() {
   testWidgets('shows the studio identity, material form and empty project state', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -22,7 +22,7 @@ void main() {
   });
 
   testWidgets('adds a sample object from the empty state', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -38,7 +38,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('renames a piece from its actions menu', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -62,8 +62,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('warns when a piece exceeds the AD5X build volume', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4800);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const PrintStudioApp());
+    await tester.tap(find.text('Nova peça'));
+    await tester.pumpAndSettle();
+    final actions = find.byTooltip('Ações da peça');
+    await tester.ensureVisible(actions);
+    await tester.pumpAndSettle();
+    await tester.tap(actions);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Editar dimensões'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextFormField)).at(1), '221');
+    await tester.tap(find.text('Salvar dimensões'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.textContaining('EXCEDE AD5X'));
+    expect(find.textContaining('excedem uma ou mais dimensões'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('moves a piece up from the actions menu', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

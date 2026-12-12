@@ -10,6 +10,7 @@ Aplicativo Flutter/Android para organizar projetos de impressão FDM/FFF, cadast
 - Cadastro, duplicação, exclusão e reordenação de objetos no projeto.
 - Edição das dimensões X/Y/Z e da cor individual de cada objeto.
 - Contagem de transições de cor recalculada conforme a ordem das peças; a reordenação atualiza a estimativa de purga.
+- Verificação dimensional individual das peças contra o volume nominal de 220 × 220 × 220 mm da FlashForge AD5X, com alerta para objetos que excedem X, Y ou Z.
 - Materiais iniciais: PLA, PETG, ABS, ASA, TPU e Nylon.
 - Cálculo de massa a partir de comprimento extrudado, diâmetro e densidade.
 - Estimativa preliminar de consumo por volume aproximado, preenchimento, purga e perda.
@@ -54,7 +55,7 @@ Total: `(massaBase + purga) × (1 + perdaPercentual/100)`.
 
 Custo: `massaTotal(g) / 1000 × preçoPorKg`.
 
-A tela usa uma aproximação a partir do volume da caixa delimitadora e de um fator simplificado de preenchimento. Isso não representa a geometria interna real, paredes, suportes ou trajetórias. Quando houver slicing, o dado preferencial será a extrusão real por ferramenta/material informada pelo motor de fatiamento, evitando contabilizar purga/perda duas vezes.
+A verificação AD5X compara as dimensões X/Y/Z cadastradas com o volume nominal da máquina; ainda não calcula rotação, posicionamento conjunto, brim, suportes ou folgas. A tela usa uma aproximação a partir do volume da caixa delimitadora e de um fator simplificado de preenchimento. Isso não representa a geometria interna real, paredes, suportes ou trajetórias. Quando houver slicing, o dado preferencial será a extrusão real por ferramenta/material informada pelo motor de fatiamento, evitando contabilizar purga/perda duas vezes.
 
 ## Arquitetura-alvo / roadmap
 
