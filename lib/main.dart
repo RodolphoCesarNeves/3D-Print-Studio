@@ -247,6 +247,60 @@ class _StudioHomePageState extends State<StudioHomePage> {
     amount.dispose();
   }
 
+  Future<void> _replicateObject(PrintObject object) async {
+    final quantity = TextEditingController(text: '3');
+    final spacing = TextEditingController(text: '5');
+    final key = GlobalKey<FormState>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Criar réplicas • ${object.name}'),
+        content: Form(
+          key: key,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
+              controller: quantity,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Quantidade de cópias (1 a 100)'),
+              validator: (value) {
+                final parsed = int.tryParse((value ?? '').trim());
+                return parsed == null || parsed < 1 || parsed > 100 ? 'Informe de 1 a 100 cópias' : null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: spacing,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Espaçamento entre peças (mm)'),
+              validator: (value) {
+                final parsed = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+                return parsed == null || !parsed.isFinite || parsed < 0 ? 'Informe um espaçamento válido' : null;
+              },
+            ),
+            const SizedBox(height: 8),
+            const Text('As cópias serão distribuídas em grade ao lado da peça original. A peça original será preservada.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(dialogContext, true); }, child: const Text('Criar réplicas')),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      final count = int.parse(quantity.text.trim());
+      final gap = _parseNumber(spacing.text);
+      final created = project.createReplicas(object.id, quantity: count, spacingMm: gap);
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${created.length} réplica(s) criada(s) para ${object.name}.')));
+      }
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    quantity.dispose();
+    spacing.dispose();
+  }
+
   Future<void> _editObject(PrintObject object) async {
     final name = TextEditingController(text: object.name);
     final width = TextEditingController(text: object.widthMm.toStringAsFixed(1));
@@ -710,7 +764,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     ),
                     title: Text(object.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                     subtitle: Text(
-                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm  •  ${FilamentCalculator.formatMass(object.boundingBoxVolumeCm3 * (0.12 + 0.88 * infillPercent / 100) * material.densityGPerCm3, decimals: 1)}${PrinterProfile.ad5x.fits(object) ? '' : '  •  EXCEDE AD5X'}',
+                      '${object.widthMm.toStringAsFixed(1)} × ${object.depthMm.toStringAsFixed(1)} × ${object.heightMm.toStringAsFixed(1)} mm  •  Mesa X ${object.positionXmm.toStringAsFixed(1)} / Y ${object.positionYmm.toStringAsFixed(1)} mm  •  ${FilamentCalculator.formatMass(object.boundingBoxVolumeCm3 * (0.12 + 0.88 * infillPercent / 100) * material.densityGPerCm3, decimals: 1)}${PrinterProfile.ad5x.fits(object) ? '' : '  •  EXCEDE AD5X'}',
                       style: const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                     trailing: PopupMenuButton<String>(
@@ -718,6 +772,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       onSelected: (value) {
                         if (value == 'edit') _editObject(object);
                         if (value == 'clone') setState(() => project.duplicateObject(object));
+                        if (value == 'replicas') _replicateObject(object);
                         if (value == 'delete') setState(() => project.removeObject(object.id));
                         if (value == 'up') setState(() => project.moveObject(object.id, offset: -1));
                         if (value == 'down') setState(() => project.moveObject(object.id, offset: 1));
@@ -729,7 +784,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
                           PopupMenuItem(value: 'down', enabled: index >= 0 && index < project.objects.length - 1, child: const Text('Mover para baixo')),
                           const PopupMenuDivider(),
                           const PopupMenuItem(value: 'edit', child: Text('Editar dimensões')),
-                          const PopupMenuItem(value: 'clone', child: Text('Duplicar')),
+                          const PopupMenuItem(value: 'clone', child: Text('Duplicar 1 cópia')),
+                          const PopupMenuItem(value: 'replicas', child: Text('Criar várias réplicas...')),
                           const PopupMenuItem(value: 'delete', child: Text('Excluir')),
                         ];
                       },
