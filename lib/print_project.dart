@@ -73,6 +73,10 @@ class PrintProject extends ChangeNotifier {
   double get totalBoundingBoxVolumeCm3 =>
       _objects.fold(0, (sum, object) => sum + object.boundingBoxVolumeCm3);
 
+  /// Returns a snapshot of pieces that exceed the selected printer envelope.
+  List<PrintObject> objectsOutsideBuildVolume(PrinterProfile profile) =>
+      List.unmodifiable(_objects.where((object) => !profile.fits(object)));
+
   /// Counts color transitions in the current object order.
   int get colorChangeCount {
     var changes = 0;
