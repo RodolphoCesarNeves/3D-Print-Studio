@@ -52,7 +52,7 @@ void main() {
     await tester.tap(find.text('Editar dimensões'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Nome da peça'), 'Suporte PETG');
+    await tester.enterText(find.byType(TextFormField).first, 'Suporte PETG');
     await tester.tap(find.text('Salvar dimensões'));
     await tester.pumpAndSettle();
 
