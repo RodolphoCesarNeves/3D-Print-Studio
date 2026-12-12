@@ -80,8 +80,10 @@ class _StudioHomePageState extends State<StudioHomePage> {
     super.dispose();
   }
 
-  double _number(TextEditingController controller, double fallback) =>
-      double.tryParse(controller.text.trim().replaceAll(',', '.')) is final value && value.isFinite ? value : fallback;
+  double _number(TextEditingController controller, double fallback) {
+    final value = double.tryParse(controller.text.trim().replaceAll(',', '.'));
+    return value != null && value.isFinite ? value : fallback;
+  }
 
   int get colorChanges => int.tryParse(changesController.text.trim()) ?? 0;
 
