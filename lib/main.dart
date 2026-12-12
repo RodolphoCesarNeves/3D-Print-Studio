@@ -199,8 +199,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: label),
         validator: (value) {
-          final number = _parseNumber(value ?? '');
-          if (!number.isFinite || (positive ? number <= 0 : number < 0)) {
+          final number = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+          if (number == null || !number.isFinite || (positive ? number <= 0 : number < 0)) {
             return positive ? 'Informe um valor maior que zero' : 'Informe um valor válido';
           }
           return null;
@@ -595,7 +595,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       ),
                       Row(
                         children: [
-                          Expanded(child: LinearProgressIndicator(value: (spool.remainingPercent / 100).clamp(0.0, 1.0), minHeight: 7, borderRadius: BorderRadius.circular(8))),
+                          Expanded(child: LinearProgressIndicator(value: (spool.remainingPercent / 100).clamp(0.0, 1.0).toDouble(), minHeight: 7, borderRadius: BorderRadius.circular(8))),
                           const SizedBox(width: 10),
                           Text('${spool.remainingPercent.toStringAsFixed(0)}%', style: const TextStyle(fontSize: 11, color: Colors.white70)),
                         ],
