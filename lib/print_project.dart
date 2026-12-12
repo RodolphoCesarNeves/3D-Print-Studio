@@ -40,10 +40,11 @@ class PrintObject {
 
 class PrintProject extends ChangeNotifier {
   final List<PrintObject> _objects = <PrintObject>[];
+  int _nextId = 1;
   List<PrintObject> get objects => List.unmodifiable(_objects);
 
   void addObject() {
-    final number = _objects.length + 1;
+    final number = _nextId++;
     _objects.add(PrintObject(
       id: 'object-$number',
       name: 'Peça $number',
@@ -55,7 +56,7 @@ class PrintProject extends ChangeNotifier {
   }
 
   void duplicateObject(PrintObject object) {
-    final copyNumber = _objects.length + 1;
+    final copyNumber = _nextId++;
     _objects.add(object.copyWith(
       id: 'object-$copyNumber',
       name: '${object.name} (cópia)',
