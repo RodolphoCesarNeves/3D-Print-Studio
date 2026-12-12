@@ -81,7 +81,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   }
 
   double _number(TextEditingController controller, double fallback) =>
-      double.tryParse(controller.text.trim().replaceAll(',', '.')) ?? fallback;
+      double.tryParse(controller.text.trim().replaceAll(',', '.')) is final value && value.isFinite ? value : fallback;
 
   int get colorChanges => int.tryParse(changesController.text.trim()) ?? 0;
 
@@ -107,8 +107,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
     final parsed = whole
         ? int.tryParse((value ?? '').trim())
         : double.tryParse((value ?? '').trim().replaceAll(',', '.'));
-    if (parsed == null) return 'Informe um número válido';
-    if (parsed < 0) return 'O valor não pode ser negativo';
+    if (parsed == null || !parsed.isFinite) return 'Informe um número válido';
+    if (parsed < 0 return 'O valor não pode ser negativo';
     return null;
   }
 
@@ -460,7 +460,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
           children: [
             Icon(icon, color: const Color(0xFF76DFFF), size: 19),
             const SizedBox(height: 8),
-            Text(label, style: const TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: .8)),
+            Text(label, style: const TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 0.8)),
             const SizedBox(height: 3),
             Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           ],
@@ -477,7 +477,7 @@ class _BrandMark extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * .27),
+          borderRadius: BorderRadius.circular(size * 0.27),
           gradient: const LinearGradient(
             colors: [Color(0xFF38D3F5), Color(0xFF4C7CF3)],
             begin: Alignment.topLeft,
@@ -485,6 +485,6 @@ class _BrandMark extends StatelessWidget {
           ),
           boxShadow: const [BoxShadow(color: Color(0x4438BDF8), blurRadius: 18, offset: Offset(0, 7))],
         ),
-        child: Icon(Icons.view_in_ar_rounded, size: size * .57, color: const Color(0xFF071522)),
+        child: Icon(Icons.view_in_ar_rounded, size: size * 0.57, color: const Color(0xFF071522)),
       );
 }
