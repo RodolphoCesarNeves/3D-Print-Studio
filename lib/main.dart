@@ -296,6 +296,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${created.length} réplica(s) criada(s) para ${object.name}.')));
       }
     }
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     quantity.dispose();
     spacing.dispose();
   }
