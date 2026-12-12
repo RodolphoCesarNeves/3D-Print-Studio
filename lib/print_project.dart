@@ -42,6 +42,8 @@ class PrintProject extends ChangeNotifier {
   final List<PrintObject> _objects = <PrintObject>[];
   int _nextId = 1;
   List<PrintObject> get objects => List.unmodifiable(_objects);
+  double get totalBoundingBoxVolumeCm3 =>
+      _objects.fold(0, (sum, object) => sum + object.boundingBoxVolumeCm3);
 
   /// Counts color transitions in the current object order.
   int get colorChangeCount {
