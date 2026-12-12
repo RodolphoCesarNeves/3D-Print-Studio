@@ -37,4 +37,29 @@ void main() {
     expect(find.text('1 objeto(s) no projeto'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('renames a piece from its actions menu', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const PrintStudioApp());
+    await tester.tap(find.text('Nova peça'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byTooltip('Ações da peça'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ações da peça'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Editar dimensões'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).first, 'Suporte PETG');
+    await tester.tap(find.text('Salvar dimensões'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Suporte PETG'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
