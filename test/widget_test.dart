@@ -47,6 +47,8 @@ void main() {
     await tester.tap(find.text('Nova peça'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('Ações da peça'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ações da peça'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Editar dimensões'));
