@@ -446,12 +446,20 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         if (value == 'edit') _editObject(object);
                         if (value == 'clone') setState(() => project.duplicateObject(object));
                         if (value == 'delete') setState(() => project.removeObject(object.id));
+                        if (value == 'up') setState(() => project.moveObject(object.id, offset: -1));
+                        if (value == 'down') setState(() => project.moveObject(object.id, offset: 1));
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Editar dimensões')),
-                        PopupMenuItem(value: 'clone', child: Text('Duplicar')),
-                        PopupMenuItem(value: 'delete', child: Text('Excluir')),
-                      ],
+                      itemBuilder: (_) {
+                        final index = project.objects.indexWhere((item) => item.id == object.id);
+                        return [
+                          PopupMenuItem(value: 'up', enabled: index > 0, child: const Text('Mover para cima')),
+                          PopupMenuItem(value: 'down', enabled: index >= 0 && index < project.objects.length - 1, child: const Text('Mover para baixo')),
+                          const PopupMenuDivider(),
+                          const PopupMenuItem(value: 'edit', child: Text('Editar dimensões')),
+                          const PopupMenuItem(value: 'clone', child: Text('Duplicar')),
+                          const PopupMenuItem(value: 'delete', child: Text('Excluir')),
+                        ];
+                      },
                     ),
                   ),
               ],

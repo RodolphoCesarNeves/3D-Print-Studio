@@ -82,6 +82,21 @@ class PrintProject extends ChangeNotifier {
     if (_objects.length != previousLength) notifyListeners();
   }
 
+  /// Moves a piece one position in the ordered project list.
+  /// Returns false when the piece does not exist or is already at the edge.
+  bool moveObject(String id, {required int offset}) {
+    if (offset != -1 && offset != 1) {
+      throw ArgumentError.value(offset, 'offset', 'must be -1 or 1');
+    }
+    final index = _objects.indexWhere((object) => object.id == id);
+    final target = index + offset;
+    if (index < 0 || target < 0 || target >= _objects.length) return false;
+    final object = _objects.removeAt(index);
+    _objects.insert(target, object);
+    notifyListeners();
+    return true;
+  }
+
   void updateObjectColor(String id, int color) {
     final index = _objects.indexWhere((object) => object.id == id);
     if (index < 0 || _objects[index].color == color) return;

@@ -7,8 +7,9 @@ Aplicativo Flutter/Android para organizar projetos de impressão FDM/FFF, cadast
 ## O que está implementado
 
 - Interface Flutter Material 3 com tema escuro, identidade visual e ícone vetorial baseado em ícone de modelo 3D.
-- Cadastro, duplicação e exclusão de objetos de exemplo.
-- Edição das dimensões X/Y/Z dos objetos.
+- Cadastro, duplicação, exclusão e reordenação de objetos no projeto.
+- Edição das dimensões X/Y/Z e da cor individual de cada objeto.
+- Contagem de transições de cor recalculada conforme a ordem das peças; a reordenação atualiza a estimativa de purga.
 - Materiais iniciais: PLA, PETG, ABS, ASA, TPU e Nylon.
 - Cálculo de massa a partir de comprimento extrudado, diâmetro e densidade.
 - Estimativa preliminar de consumo por volume aproximado, preenchimento, purga e perda.
