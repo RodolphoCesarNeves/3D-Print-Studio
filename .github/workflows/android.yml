@@ -47,22 +47,8 @@ jobs:
           </vector>
           EOF
           sed -i 's|@mipmap/ic_launcher|@drawable/ic_launcher_3d|' android/app/src/main/AndroidManifest.xml
-      - name: Install Android NDK with retry
-        shell: bash
-        run: |
-          set -euo pipefail
-          NDK_VERSION="28.2.13676358"
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          for attempt in 1 2 3; do
-            echo "Installing Android NDK $NDK_VERSION (attempt $attempt/3)"
-            if yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
-              exit 0
-            fi
-            rm -rf "$ANDROID_HOME/ndk/$NDK_VERSION" "$ANDROID_HOME/.temp"/* || true
-            sleep 10
-          done
-          echo "NDK installation failed after 3 attempts" >&2
-          exit 1
+      - name: Skip unused Android NDK download
+        run: sed -i '/ndkVersion = flutter.ndkVersion/d' android/app/build.gradle.kts
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze
