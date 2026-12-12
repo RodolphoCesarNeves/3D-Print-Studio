@@ -256,23 +256,28 @@ class _StudioHomePageState extends State<StudioHomePage> {
           ),
           border: Border.all(color: const Color(0xFF35617D)),
         ),
-        child: Row(
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('SEU PRÓXIMO PROJETO', style: TextStyle(color: Color(0xFF8FE2FF), fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 9),
-                  Text('Crie. Ajuste.\nImprima.', style: TextStyle(fontSize: 27, height: 1.08, fontWeight: FontWeight.w800)),
-                  SizedBox(height: 9),
-                  Text('Organize peças e acompanhe custos em um só lugar.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            const _BrandMark(size: 94),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 340;
+            final copy = const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('SEU PRÓXIMO PROJETO', style: TextStyle(color: Color(0xFF8FE2FF), fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold)),
+                SizedBox(height: 9),
+                Text('Crie. Ajuste.\\nImprima.', style: TextStyle(fontSize: 26, height: 1.08, fontWeight: FontWeight.w800)),
+                SizedBox(height: 9),
+                Text('Organize peças e acompanhe custos em um só lugar.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
+              ],
+            );
+            if (compact) return copy;
+            return Row(
+              children: [
+                const Expanded(child: copy),
+                const SizedBox(width: 12),
+                const _BrandMark(size: 76),
+              ],
+            );
+          },
         ),
       );
 
