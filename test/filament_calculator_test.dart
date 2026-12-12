@@ -49,6 +49,29 @@ void main() {
     expect(result.cost, closeTo(14.214, 0.001));
   });
 
+  group('FilamentCalculator.formatMass', () {
+    test('formats kilogram quantities', () {
+      expect(FilamentCalculator.formatMass(1250), '1.25 kg');
+    });
+
+    test('formats gram quantities below one kilogram', () {
+      expect(FilamentCalculator.formatMass(12.5), '12.50 g');
+    });
+
+    test('converts sub-gram quantities to milligrams', () {
+      expect(FilamentCalculator.formatMass(0.42), '420.00 mg');
+    });
+
+    test('formats zero in milligrams', () {
+      expect(FilamentCalculator.formatMass(0), '0.00 mg');
+    });
+
+    test('rejects invalid mass values', () {
+      expect(() => FilamentCalculator.formatMass(-1), throwsArgumentError);
+      expect(() => FilamentCalculator.formatMass(double.nan), throwsArgumentError);
+    });
+  });
+
   test('rejects negative color change count', () {
     expect(
       () => FilamentCalculator.estimate(

@@ -31,6 +31,14 @@ void main() {
     expect(project.objects.first.boundingBoxVolumeCm3, 100);
   });
 
+  test('aggregates volume across every piece in the project', () {
+    project.addObject();
+    project.addObject();
+    project.updateDimensions(project.objects.first.id, widthMm: 100, depthMm: 50, heightMm: 20);
+    project.updateDimensions(project.objects.last.id, widthMm: 20, depthMm: 20, heightMm: 20);
+    expect(project.totalBoundingBoxVolumeCm3, 108);
+  });
+
   test('renames an object and trims surrounding whitespace', () {
     project.addObject();
     final id = project.objects.first.id;
@@ -55,6 +63,31 @@ void main() {
     project.duplicateObject(original.copyWith(id: 'missing'));
 
     expect(project.objects, hasLength(1));
+    expect(notifications, 0);
+  });
+
+  test('counts automatic color transitions between project pieces', () {
+    project.addObject();
+    project.addObject();
+    expect(project.colorChangeCount, 0);
+
+    final secondId = project.objects.last.id;
+    project.updateObjectColor(secondId, 0xFFFF7043);
+    expect(project.colorChangeCount, 1);
+
+    project.updateObjectColor(secondId, 0xFF66BB6A);
+    expect(project.colorChangeCount, 1);
+
+    project.updateObjectColor(secondId, 0xFF4FC3F7);
+    expect(project.colorChangeCount, 0);
+  });
+
+  test('ignores color changes for unknown pieces', () {
+    project.addObject();
+    var notifications = 0;
+    project.addListener(() => notifications++);
+    project.updateObjectColor('missing', 0xFFFF7043);
+    expect(project.colorChangeCount, 0);
     expect(notifications, 0);
   });
 

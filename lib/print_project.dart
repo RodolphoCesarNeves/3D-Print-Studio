@@ -42,6 +42,17 @@ class PrintProject extends ChangeNotifier {
   final List<PrintObject> _objects = <PrintObject>[];
   int _nextId = 1;
   List<PrintObject> get objects => List.unmodifiable(_objects);
+  double get totalBoundingBoxVolumeCm3 =>
+      _objects.fold(0, (sum, object) => sum + object.boundingBoxVolumeCm3);
+
+  /// Counts color transitions in the current object order.
+  int get colorChangeCount {
+    var changes = 0;
+    for (var i = 1; i < _objects.length; i++) {
+      if (_objects[i - 1].color != _objects[i].color) changes++;
+    }
+    return changes;
+  }
 
   void addObject() {
     final number = _nextId++;
@@ -69,6 +80,13 @@ class PrintProject extends ChangeNotifier {
     final previousLength = _objects.length;
     _objects.removeWhere((object) => object.id == id);
     if (_objects.length != previousLength) notifyListeners();
+  }
+
+  void updateObjectColor(String id, int color) {
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0 || _objects[index].color == color) return;
+    _objects[index] = _objects[index].copyWith(color: color);
+    notifyListeners();
   }
 
   void renameObject(String id, String name) {
