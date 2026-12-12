@@ -58,6 +58,31 @@ void main() {
     expect(notifications, 0);
   });
 
+  test('counts automatic color transitions between project pieces', () {
+    project.addObject();
+    project.addObject();
+    expect(project.colorChangeCount, 0);
+
+    final secondId = project.objects.last.id;
+    project.updateObjectColor(secondId, 0xFFFF7043);
+    expect(project.colorChangeCount, 1);
+
+    project.updateObjectColor(secondId, 0xFF66BB6A);
+    expect(project.colorChangeCount, 1);
+
+    project.updateObjectColor(secondId, 0xFF4FC3F7);
+    expect(project.colorChangeCount, 0);
+  });
+
+  test('ignores color changes for unknown pieces', () {
+    project.addObject();
+    var notifications = 0;
+    project.addListener(() => notifications++);
+    project.updateObjectColor('missing', 0xFFFF7043);
+    expect(project.colorChangeCount, 0);
+    expect(notifications, 0);
+  });
+
   test('rejects invalid dimensions', () {
     project.addObject();
     final id = project.objects.first.id;
