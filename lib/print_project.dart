@@ -38,6 +38,34 @@ class PrintObject {
       );
 }
 
+/// Physical build envelope for a printer, expressed in millimeters.
+@immutable
+class PrinterProfile {
+  const PrinterProfile({
+    required this.name,
+    required this.widthMm,
+    required this.depthMm,
+    required this.heightMm,
+  });
+
+  final String name;
+  final double widthMm;
+  final double depthMm;
+  final double heightMm;
+
+  static const ad5x = PrinterProfile(
+    name: 'FlashForge AD5X',
+    widthMm: 220,
+    depthMm: 220,
+    heightMm: 220,
+  );
+
+  bool fits(PrintObject object) =>
+      object.widthMm <= widthMm &&
+      object.depthMm <= depthMm &&
+      object.heightMm <= heightMm;
+}
+
 class PrintProject extends ChangeNotifier {
   final List<PrintObject> _objects = <PrintObject>[];
   int _nextId = 1;
