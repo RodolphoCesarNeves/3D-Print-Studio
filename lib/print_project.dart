@@ -60,10 +60,25 @@ class PrinterProfile {
     heightMm: 220,
   );
 
-  bool fits(PrintObject object) =>
-      object.widthMm <= widthMm &&
-      object.depthMm <= depthMm &&
-      object.heightMm <= heightMm;
+  /// Rejects malformed geometry as well as pieces outside the build envelope.
+  /// This prevents NaN, infinity, zero and negative dimensions from being
+  /// accidentally reported as printable.
+  bool fits(PrintObject object) {
+    final dimensions = [
+      object.widthMm,
+      object.depthMm,
+      object.heightMm,
+      widthMm,
+      depthMm,
+      heightMm,
+    ];
+    if (dimensions.any((value) => !value.isFinite || value <= 0)) {
+      return false;
+    }
+    return object.widthMm <= widthMm &&
+        object.depthMm <= depthMm &&
+        object.heightMm <= heightMm;
+  }
 }
 
 class PrintProject extends ChangeNotifier {
