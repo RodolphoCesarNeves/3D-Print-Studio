@@ -66,6 +66,33 @@ void main() {
     expect(notifications, 0);
   });
 
+  test('reorders pieces and recalculates color transitions', () {
+    project.addObject();
+    project.addObject();
+    final firstId = project.objects.first.id;
+    final secondId = project.objects.last.id;
+    project.updateObjectColor(secondId, 0xFFFF7043);
+    expect(project.colorChangeCount, 1);
+
+    expect(project.moveObject(secondId, offset: -1), isTrue);
+    expect(project.objects.first.id, secondId);
+    expect(project.colorChangeCount, 0);
+    expect(project.moveObject(firstId, offset: 1), isTrue);
+    expect(project.objects.last.id, firstId);
+  });
+
+  test('does not move unknown pieces or cross project boundaries', () {
+    project.addObject();
+    final onlyId = project.objects.single.id;
+    var notifications = 0;
+    project.addListener(() => notifications++);
+
+    expect(project.moveObject(onlyId, offset: -1), isFalse);
+    expect(project.moveObject('missing', offset: 1), isFalse);
+    expect(notifications, 0);
+    expect(() => project.moveObject(onlyId, offset: 2), throwsArgumentError);
+  });
+
   test('counts automatic color transitions between project pieces', () {
     project.addObject();
     project.addObject();
