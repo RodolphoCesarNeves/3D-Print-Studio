@@ -79,7 +79,7 @@ void main() {
     await tester.tap(find.text('Editar dimensões'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(1), '221');
+    await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextFormField)).at(1), '221');
     await tester.tap(find.text('Salvar dimensões'));
     await tester.pumpAndSettle();
 
