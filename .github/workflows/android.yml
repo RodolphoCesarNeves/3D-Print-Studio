@@ -25,6 +25,8 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Generate Android platform scaffold
+        run: flutter create . --platforms=android --project-name print_studio
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze
