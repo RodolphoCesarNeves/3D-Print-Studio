@@ -305,7 +305,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: _input(priceController, 'Preço por kg', 'R$', Icons.payments_outlined)),
+                  Expanded(child: _input(priceController, 'Preço por kg', 'R\$', Icons.payments_outlined)),
                   const SizedBox(width: 10),
                   Expanded(child: _input(wasteController, 'Perda extra', '%', Icons.trending_up_rounded)),
                 ],
@@ -446,7 +446,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
               Row(
                 children: [
                   const Expanded(child: Text('CUSTO APROXIMADO', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1, fontSize: 11))),
-                  Text('R$ ${result.cost.toStringAsFixed(2)}', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Color(0xFF7BE2B2))),
+                  Text('R\$ ${result.cost.toStringAsFixed(2)}', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Color(0xFF7BE2B2))),
                 ],
               ),
             ],
