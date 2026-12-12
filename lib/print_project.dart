@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 @immutable
@@ -9,6 +11,9 @@ class PrintObject {
     required this.depthMm,
     required this.heightMm,
     this.color = 0xFF4FC3F7,
+    this.positionXmm = 0,
+    this.positionYmm = 0,
+    this.positionZmm = 0,
   });
 
   final String id;
@@ -17,6 +22,9 @@ class PrintObject {
   final double depthMm;
   final double heightMm;
   final int color;
+  final double positionXmm;
+  final double positionYmm;
+  final double positionZmm;
 
   double get boundingBoxVolumeCm3 =>
       widthMm * depthMm * heightMm / 1000;
@@ -28,6 +36,9 @@ class PrintObject {
     double? depthMm,
     double? heightMm,
     int? color,
+    double? positionXmm,
+    double? positionYmm,
+    double? positionZmm,
   }) => PrintObject(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -35,6 +46,9 @@ class PrintObject {
         depthMm: depthMm ?? this.depthMm,
         heightMm: heightMm ?? this.heightMm,
         color: color ?? this.color,
+        positionXmm: positionXmm ?? this.positionXmm,
+        positionYmm: positionYmm ?? this.positionYmm,
+        positionZmm: positionZmm ?? this.positionZmm,
       );
 }
 
@@ -113,14 +127,41 @@ class PrintProject extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Creates one independent copy beside the source piece on the virtual bed.
   void duplicateObject(PrintObject object) {
-    if (!_objects.any((item) => item.id == object.id)) return;
-    final copyNumber = _nextId++;
-    _objects.add(object.copyWith(
-      id: 'object-$copyNumber',
-      name: '${object.name} (cópia)',
-    ));
+    createReplicas(object.id, quantity: 1, spacingMm: 5);
+  }
+
+  /// Creates [quantity] additional copies in a compact grid beside the source.
+  /// The original is preserved and each replica receives a unique ID/name.
+  /// [quantity] is the number of extra copies, not including the original.
+  List<PrintObject> createReplicas(String sourceId, {required int quantity, double spacingMm = 5}) {
+    if (quantity < 1 || quantity > 100) {
+      throw ArgumentError.value(quantity, 'quantity', 'must be between 1 and 100');
+    }
+    if (!spacingMm.isFinite || spacingMm < 0) {
+      throw ArgumentError.value(spacingMm, 'spacingMm', 'must be finite and >= 0');
+    }
+    final sourceIndex = _objects.indexWhere((item) => item.id == sourceId);
+    if (sourceIndex < 0) return const <PrintObject>[];
+    final source = _objects[sourceIndex];
+    final columns = math.sqrt(quantity).ceil();
+    final created = <PrintObject>[];
+    for (var i = 0; i < quantity; i++) {
+      final copyNumber = _nextId++;
+      final column = (i % columns) + 1;
+      final row = i ~/ columns;
+      final replica = source.copyWith(
+        id: 'object-$copyNumber',
+        name: '${source.name} (réplica ${i + 1})',
+        positionXmm: source.positionXmm + column * (source.widthMm + spacingMm),
+        positionYmm: source.positionYmm + row * (source.depthMm + spacingMm),
+      );
+      _objects.add(replica);
+      created.add(replica);
+    }
     notifyListeners();
+    return List.unmodifiable(created);
   }
 
   void removeObject(String id) {
