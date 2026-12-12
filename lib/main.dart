@@ -719,7 +719,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
             Text(
               fitsAll
                   ? (project.objects.isEmpty ? 'Adicione peças para verificar a compatibilidade.' : 'Todas as peças cabem no volume nominal da AD5X.')
-                  : '${outside.length} peça(s) excedem dimensões; ${outsideBed.length} estão fora dos limites da mesa; ${overlaps.length} sobreposição(ões).',
+                  : '${outside.length} peça(s) excedem uma ou mais dimensões; ${outsideBed.length} estão fora dos limites da mesa; ${overlaps.length} sobreposição(ões).',
               style: TextStyle(color: fitsAll ? Colors.white70 : const Color(0xFFFFC46B), fontSize: 12, fontWeight: FontWeight.w600),
             ),
             for (final object in outside)
