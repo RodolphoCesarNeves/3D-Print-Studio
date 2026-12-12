@@ -56,6 +56,7 @@ class PrintProject extends ChangeNotifier {
   }
 
   void duplicateObject(PrintObject object) {
+    if (!_objects.any((item) => item.id == object.id)) return;
     final copyNumber = _nextId++;
     _objects.add(object.copyWith(
       id: 'object-$copyNumber',
@@ -65,7 +66,18 @@ class PrintProject extends ChangeNotifier {
   }
 
   void removeObject(String id) {
-    _objects.removeWhere((object) => object.id == id);
+    final removed = _objects.removeWhere((object) => object.id == id);
+    if (removed > 0) notifyListeners();
+  }
+
+  void renameObject(String id, String name) {
+    final normalizedName = name.trim();
+    if (normalizedName.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'must not be empty');
+    }
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0 || _objects[index].name == normalizedName) return;
+    _objects[index] = _objects[index].copyWith(name: normalizedName);
     notifyListeners();
   }
 
