@@ -74,6 +74,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   FilamentMaterial material = FilamentMaterial.defaults.first;
   double infillPercent = 20;
   String? importedModelName;
+  String? selectedObjectId;
 
   @override
   void dispose() {
@@ -145,7 +146,10 @@ class _StudioHomePageState extends State<StudioHomePage> {
         heightMm: mesh.heightMm,
         meshVolumeCm3: mesh.volumeCm3,
       );
-      if (mounted) setState(() => importedModelName = file.name);
+      if (mounted) setState(() {
+        importedModelName = file.name;
+        selectedObjectId = project.objects.last.id;
+      });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(
@@ -345,6 +349,22 @@ class _StudioHomePageState extends State<StudioHomePage> {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     quantity.dispose();
     spacing.dispose();
+  }
+
+  void _deleteSelectedObject() {
+    final id = selectedObjectId;
+    if (id == null) return;
+    project.removeObject(id);
+    setState(() => selectedObjectId = project.objects.isEmpty ? null : project.objects.first.id);
+  }
+
+  void _keepOnlySelectedObject() {
+    final id = selectedObjectId;
+    if (id == null) return;
+    for (final object in project.objects.where((item) => item.id != id).toList()) {
+      project.removeObject(object.id);
+    }
+    setState(() {});
   }
 
   void _arrangeBed() {
@@ -797,7 +817,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     const SizedBox(height: 10),
                     const Text('Sua mesa está vazia', style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 5),
-                    const Text('Importe um modelo STL ou OBJ para começar.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    const Text('Importe um modelo STL, OBJ ou 3MF para começar.', style: TextStyle(color: Colors.white54, fontSize: 12)),
                     const SizedBox(height: 14),
                     OutlinedButton.icon(
                       onPressed: _importModel,
@@ -828,8 +848,44 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     child: Text('Distribui as peças sem sobreposição, com margem de 3 mm e espaçamento de 3 mm. Pode girar peças em 90°.', style: TextStyle(color: Colors.white54, fontSize: 10)),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonal(
+                        onPressed: selectedObjectId == null ? null : _deleteSelectedObject,
+                        child: const Text('Excluir peça selecionada'),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: selectedObjectId == null ? null : _keepOnlySelectedObject,
+                        child: const Text('Manter só a selecionada'),
+                      ),
+                      OutlinedButton(
+                        onPressed: selectedObjectId == null ? null : () {
+                          final object = project.objects.firstWhere((item) => item.id == selectedObjectId);
+                          project.setObjectRotation(object.id, object.rotationZDegrees + 180);
+                          setState(() {});
+                        },
+                        child: const Text('Inverter peça 180°'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () { project.rotateAllObjects(); setState(() {}); },
+                        child: const Text('Inverter todas 180°'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () { project.restoreAllOrientations(); setState(() {}); },
+                        child: const Text('Restaurar orientação'),
+                      ),
+                    ],
+                  ),
+                ),
                 for (final object in project.objects)
                   ListTile(
+                    selected: object.id == selectedObjectId,
+                    selectedTileColor: const Color(0xFF243A58),
+                    onTap: () => setState(() => selectedObjectId = object.id),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
                     leading: Container(
                       width: 42,
@@ -849,7 +905,10 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         if (value == 'rotate') setState(() => project.rotateObject(object.id));
                         if (value == 'clone') setState(() => project.duplicateObject(object));
                         if (value == 'replicas') _replicateObject(object);
-                        if (value == 'delete') setState(() => project.removeObject(object.id));
+                        if (value == 'delete') setState(() {
+                          project.removeObject(object.id);
+                          if (selectedObjectId == object.id) selectedObjectId = project.objects.isEmpty ? null : project.objects.first.id;
+                        });
                         if (value == 'up') setState(() => project.moveObject(object.id, offset: -1));
                         if (value == 'down') setState(() => project.moveObject(object.id, offset: 1));
                       },
