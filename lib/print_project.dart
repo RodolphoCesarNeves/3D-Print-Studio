@@ -364,6 +364,40 @@ class PrintProject extends ChangeNotifier {
     return true;
   }
 
+  bool setObjectRotation(String id, double degrees) {
+    if (!degrees.isFinite) throw ArgumentError.value(degrees, 'degrees');
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0) return false;
+    final normalized = degrees % 360;
+    _objects[index] = _objects[index].copyWith(
+      rotationZDegrees: normalized < 0 ? normalized + 360 : normalized,
+    );
+    notifyListeners();
+    return true;
+  }
+
+  void rotateAllObjects({double degrees = 180}) {
+    if (!degrees.isFinite) throw ArgumentError.value(degrees, 'degrees');
+    for (var i = 0; i < _objects.length; i++) {
+      final value = (_objects[i].rotationZDegrees + degrees) % 360;
+      _objects[i] = _objects[i].copyWith(
+        rotationZDegrees: value < 0 ? value + 360 : value,
+      );
+    }
+    if (_objects.isNotEmpty) notifyListeners();
+  }
+
+  void restoreAllOrientations() {
+    var changed = false;
+    for (var i = 0; i < _objects.length; i++) {
+      if (_objects[i].rotationZDegrees != 0) {
+        _objects[i] = _objects[i].copyWith(rotationZDegrees: 0);
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
   void removeObject(String id) {
     final previousLength = _objects.length;
     _objects.removeWhere((object) => object.id == id);
