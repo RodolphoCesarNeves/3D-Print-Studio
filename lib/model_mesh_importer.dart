@@ -109,8 +109,6 @@ class ModelMeshImporter {
     return _fromTriangles(triangles);
   }
 
-  static ImportedMesh _parse3mf(List<int> bytes) => _parse3mfAll(bytes).first;
-
   static List<ImportedMesh> _parse3mfAll(List<int> bytes) {
     final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     final modelFile = archive.findFile('3D/3dmodel.model');
