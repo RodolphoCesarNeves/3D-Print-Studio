@@ -182,8 +182,12 @@ class PrintProject extends ChangeNotifier {
     required double heightMm,
     double? meshVolumeCm3,
     List<MeshTriangle> meshTriangles = const [],
+    double positionXmm = 0,
+    double positionYmm = 0,
+    double positionZmm = 0,
   }) {
     if ([widthMm, depthMm, heightMm].any((v) => !v.isFinite || v <= 0) ||
+        [positionXmm, positionYmm, positionZmm].any((v) => !v.isFinite) ||
         (meshVolumeCm3 != null && (!meshVolumeCm3.isFinite || meshVolumeCm3 <= 0))) {
       throw ArgumentError('Imported model dimensions must be finite and positive.');
     }
@@ -194,6 +198,9 @@ class PrintProject extends ChangeNotifier {
       widthMm: widthMm,
       depthMm: depthMm,
       heightMm: heightMm,
+      positionXmm: positionXmm,
+      positionYmm: positionYmm,
+      positionZmm: positionZmm,
       meshVolumeCm3: meshVolumeCm3,
       meshTriangles: List.unmodifiable(meshTriangles),
     ));
