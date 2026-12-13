@@ -1,5 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';\n\nimport 'package:flutter/foundation.dart';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:archive/archive.dart';
 
@@ -16,12 +18,14 @@ class ImportedMesh {
     required this.heightMm,
     required this.volumeCm3,
     required this.triangleCount,
+    required this.triangles,
   });
   final double widthMm;
   final double depthMm;
   final double heightMm;
   final double volumeCm3;
-  final int triangleCount;\n  final List<MeshTriangle> triangles;
+  final int triangleCount;
+  final List<MeshTriangle> triangles;
 }
 
 class ModelMeshImporter {
@@ -177,7 +181,12 @@ class ModelMeshImporter {
       depthMm: depth,
       heightMm: height,
       volumeCm3: volume,
-      triangleCount: triangles.length,\n      triangles: List.unmodifiable(triangles.map((t) => MeshTriangle(\n        t[0].x - minX, t[0].y - minY, t[0].z - minZ,\n        t[1].x - minX, t[1].y - minY, t[1].z - minZ,\n        t[2].x - minX, t[2].y - minY, t[2].z - minZ,\n      ))),
+      triangleCount: triangles.length,
+      triangles: List.unmodifiable(triangles.map((t) => MeshTriangle(
+        t[0].x - minX, t[0].y - minY, t[0].z - minZ,
+        t[1].x - minX, t[1].y - minY, t[1].z - minZ,
+        t[2].x - minX, t[2].y - minY, t[2].z - minZ,
+      ))),
     );
   }
 }
