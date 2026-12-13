@@ -15,6 +15,7 @@ class PrintObject {
     this.positionYmm = 0,
     this.positionZmm = 0,
     this.rotationZDegrees = 0,
+    this.meshVolumeCm3,
   });
 
   final String id;
@@ -27,6 +28,8 @@ class PrintObject {
   final double positionYmm;
   final double positionZmm;
   final double rotationZDegrees;
+  /// Mesh-derived solid volume; null for manually-created placeholder objects.
+  final double? meshVolumeCm3;
   double get footprintWidthMm => rotationZDegrees % 180 == 0 ? widthMm : depthMm;
   double get footprintDepthMm => rotationZDegrees % 180 == 0 ? depthMm : widthMm;
 
@@ -44,6 +47,7 @@ class PrintObject {
     double? positionYmm,
     double? positionZmm,
     double? rotationZDegrees,
+    double? meshVolumeCm3,
   }) => PrintObject(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -55,6 +59,7 @@ class PrintObject {
         positionYmm: positionYmm ?? this.positionYmm,
         positionZmm: positionZmm ?? this.positionZmm,
         rotationZDegrees: rotationZDegrees ?? this.rotationZDegrees,
+        meshVolumeCm3: meshVolumeCm3 ?? this.meshVolumeCm3,
       );
 }
 
@@ -120,6 +125,11 @@ class PrintProject extends ChangeNotifier {
   List<PrintObject> get objects => List.unmodifiable(_objects);
   double get totalBoundingBoxVolumeCm3 =>
       _objects.fold(0, (sum, object) => sum + object.boundingBoxVolumeCm3);
+  /// Uses measured mesh volume when available, otherwise the box approximation.
+  double get totalModelVolumeCm3 => _objects.fold(
+    0,
+    (sum, object) => sum + (object.meshVolumeCm3 ?? object.boundingBoxVolumeCm3),
+  );
 
   /// Returns a snapshot of pieces that exceed the selected printer envelope.
   List<PrintObject> objectsOutsideBuildVolume(PrinterProfile profile) =>
@@ -165,8 +175,10 @@ class PrintProject extends ChangeNotifier {
     required double widthMm,
     required double depthMm,
     required double heightMm,
+    double? meshVolumeCm3,
   }) {
-    if ([widthMm, depthMm, heightMm].any((v) => !v.isFinite || v <= 0)) {
+    if ([widthMm, depthMm, heightMm].any((v) => !v.isFinite || v <= 0) ||
+        (meshVolumeCm3 != null && (!meshVolumeCm3.isFinite || meshVolumeCm3 <= 0))) {
       throw ArgumentError('Imported model dimensions must be finite and positive.');
     }
     final number = _nextId++;
@@ -176,6 +188,7 @@ class PrintProject extends ChangeNotifier {
       widthMm: widthMm,
       depthMm: depthMm,
       heightMm: heightMm,
+      meshVolumeCm3: meshVolumeCm3,
     ));
     notifyListeners();
   }
