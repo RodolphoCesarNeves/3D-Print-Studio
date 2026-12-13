@@ -458,6 +458,23 @@ class PrintProject extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Applies a uniform scale factor to all axes while preserving mesh shape.
+  /// Invalid factors are rejected before the project is modified.
+  bool scaleObjectUniformly(String id, double factor) {
+    if (!factor.isFinite || factor <= 0) {
+      throw ArgumentError.value(factor, 'factor', 'must be finite and greater than zero');
+    }
+    final current = _objects.where((object) => object.id == id).firstOrNull;
+    if (current == null) return false;
+    updateDimensions(
+      id,
+      widthMm: current.widthMm * factor,
+      depthMm: current.depthMm * factor,
+      heightMm: current.heightMm * factor,
+    );
+    return true;
+  }
+
   void updateDimensions(
     String id, {
     required double widthMm,
