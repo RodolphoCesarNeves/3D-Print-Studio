@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
@@ -130,6 +131,39 @@ f 2 3 4
     expect(meshes, hasLength(1));
     expect(meshes.single.widthMm, closeTo(2, 1e-9));
     expect(meshes.single.depthMm, closeTo(1, 1e-9));
+  });
+
+  test('imports binary STL with solid header and trailing metadata', () {
+    final data = ByteData(84 + 4 * 50 + 8);
+    for (var i = 0; i < 5; i++) { data.setUint8(i, 'solid'.codeUnitAt(i)); }
+    data.setUint32(80, 4, Endian.little);
+    const faces = <List<List<double>>>[
+      [[0,0,0],[1,0,0],[0,1,0]],
+      [[0,0,0],[0,1,0],[0,0,1]],
+      [[0,0,0],[0,0,1],[1,0,0]],
+      [[1,0,0],[0,0,1],[0,1,0]],
+    ];
+    var offset = 84;
+    for (final face in faces) {
+      for (var i = 0; i < 3; i++) {
+        data.setFloat32(offset, 0, Endian.little);
+        offset += 4;
+      }
+      for (final vertex in face) {
+        for (final coordinate in vertex) {
+          data.setFloat32(offset, coordinate, Endian.little);
+          offset += 4;
+        }
+      }
+      data.setUint16(offset, 0, Endian.little);
+      offset += 2;
+    }
+    final mesh = ModelMeshImporter.parse('binary-tetra.stl', data.buffer.asUint8List());
+    expect(mesh.triangleCount, 4);
+    expect(mesh.widthMm, 1);
+    expect(mesh.depthMm, 1);
+    expect(mesh.heightMm, 1);
+    expect(mesh.volumeCm3, closeTo(1 / 6000, 1e-9));
   });
 
   test('rejects unsupported or empty geometry', () {
