@@ -397,6 +397,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     final height = TextEditingController(text: object.heightMm.toStringAsFixed(1));
     var selectedColor = object.color;
     var selectedRotation = object.rotationZDegrees;
+    var keepProportions = true;
     final key = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
@@ -431,6 +432,13 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   DropdownMenuItem(value: 0xFF263238, child: Text('Preto')),
                 ],
                 onChanged: (value) { if (value != null) selectedColor = value; },
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: keepProportions,
+                title: const Text('Manter proporção ao alterar largura'),
+                onChanged: (value) { if (value != null) keepProportions = value; },
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<double>(
@@ -471,11 +479,17 @@ class _StudioHomePageState extends State<StudioHomePage> {
       project.renameObject(object.id, name.text);
       project.updateObjectColor(object.id, selectedColor);
       project.setObjectRotation(object.id, selectedRotation);
+      final newWidth = double.parse(width.text.replaceAll(',', '.'));
+      final scaleFactor = newWidth / object.widthMm;
       project.updateDimensions(
         object.id,
-        widthMm: double.parse(width.text.replaceAll(',', '.')),
-        depthMm: double.parse(depth.text.replaceAll(',', '.')),
-        heightMm: double.parse(height.text.replaceAll(',', '.')),
+        widthMm: newWidth,
+        depthMm: keepProportions
+            ? object.depthMm * scaleFactor
+            : double.parse(depth.text.replaceAll(',', '.')),
+        heightMm: keepProportions
+            ? object.heightMm * scaleFactor
+            : double.parse(height.text.replaceAll(',', '.')),
       );
       setState(() {});
     }
