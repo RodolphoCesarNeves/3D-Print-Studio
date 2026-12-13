@@ -28,6 +28,16 @@ void main() {
     expect(project.objects.single.meshVolumeCm3, closeTo(0.3, 1e-9));
   });
 
+  test('sets and normalizes bed orientation in quarter turns', () {
+    project.addObject();
+    final id = project.objects.single.id;
+    expect(project.setObjectRotation(id, 270), isTrue);
+    expect(project.objects.single.rotationZDegrees, 270);
+    expect(project.setObjectRotation(id, 450), isTrue);
+    expect(project.objects.single.rotationZDegrees, 90);
+    expect(() => project.setObjectRotation(id, double.nan), throwsArgumentError);
+  });
+
   test('adds and removes an object', () {
     project.addObject();
     expect(project.objects, hasLength(1));
