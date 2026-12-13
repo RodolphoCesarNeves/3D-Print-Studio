@@ -124,7 +124,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       allowedExtensions: const ['stl', 'obj'],
       withData: true,
     );
-    if (picked == null || picked.files.isEmpty) return;
+    if (picked == null || picked.files.isEmpty) { return; }
     final file = picked.files.single;
     if (file.bytes == null || file.bytes!.isEmpty) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
