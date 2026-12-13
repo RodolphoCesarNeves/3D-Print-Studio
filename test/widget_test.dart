@@ -19,7 +19,7 @@ void main() {
     expect(find.text('Nova peça'), findsNothing);
     await tester.ensureVisible(find.text('Sua mesa está vazia'));
     await tester.pumpAndSettle();
-    expect(find.text('Importar modelo STL / OBJ / 3MF'), findsOneWidget);
+    expect(find.text('Importar modelo STL / OBJ'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
