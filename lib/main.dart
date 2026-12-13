@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'filament_calculator.dart';
 import 'filament_spool.dart';
-import 'model_mesh_importer.dart';
+import 'model_mesh_importer.dart';\nimport 'mesh_viewer.dart';
 import 'print_project.dart';
 
 void main() => runApp(const PrintStudioApp());
@@ -91,7 +91,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     return value != null && value.isFinite ? value : fallback;
   }
 
-  int get colorChanges => project.colorChangeCount;
+  int get colorChanges => project.colorChangeCount;\n\n  PrintObject? get selectedMeshObject {\n    for (final object in project.objects) {\n      if (object.id == selectedObjectId) return object;\n    }\n    return null;\n  }
 
   FilamentEstimate get estimate {
     final volume = project.totalModelVolumeCm3;
@@ -144,7 +144,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         widthMm: mesh.widthMm,
         depthMm: mesh.depthMm,
         heightMm: mesh.heightMm,
-        meshVolumeCm3: mesh.volumeCm3,
+        meshVolumeCm3: mesh.volumeCm3,\n        meshTriangles: mesh.triangles,
       );
       if (mounted) {
         setState(() {
