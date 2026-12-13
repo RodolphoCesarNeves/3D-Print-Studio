@@ -96,7 +96,7 @@ class _MeshPainter extends CustomPainter {
       final path=Path()..addPolygon(face.points, true);
       final paint=Paint()..color=color.withValues(alpha: face.shade)..style=PaintingStyle.fill;
       canvas.drawPath(path,paint);
-      canvas.drawPath(path,Paint()..color=Colors.white.withValues(alpha:0.13)..style=PaintingStyle.stroke..strokeWidth:0.45);
+      canvas.drawPath(path,Paint()..color=Colors.white.withValues(alpha:0.13)..style=PaintingStyle.stroke..strokeWidth=0.45);
     }
   }
 
