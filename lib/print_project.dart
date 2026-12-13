@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';\nimport 'model_mesh_importer.dart';
 
 @immutable
 class PrintObject {
@@ -29,7 +29,7 @@ class PrintObject {
   final double positionZmm;
   final double rotationZDegrees;
   /// Mesh-derived solid volume; null for manually-created placeholder objects.
-  final double? meshVolumeCm3;
+  final double? meshVolumeCm3;\n  final List<MeshTriangle> meshTriangles;
   double get footprintWidthMm => rotationZDegrees % 180 == 0 ? widthMm : depthMm;
   double get footprintDepthMm => rotationZDegrees % 180 == 0 ? depthMm : widthMm;
 
