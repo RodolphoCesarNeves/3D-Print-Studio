@@ -325,4 +325,25 @@ void main() {
     );
     expect(project.totalModelVolumeCm3, 1.0);
   });
+
+  test('rotates all objects by 180 degrees and restores orientation', () {
+    project.addObject();
+    project.addObject();
+    final first = project.objects.first;
+    project.rotateAllObjects();
+    expect(project.objects.every((object) => object.rotationZDegrees == 180), isTrue);
+    project.setObjectRotation(first.id, 90);
+    expect(project.objects.first.rotationZDegrees, 90);
+    project.restoreAllOrientations();
+    expect(project.objects.every((object) => object.rotationZDegrees == 0), isTrue);
+  });
+
+  test('sets one object orientation without changing the others', () {
+    project.addObject();
+    project.addObject();
+    final firstId = project.objects.first.id;
+    project.setObjectRotation(firstId, 270);
+    expect(project.objects.first.rotationZDegrees, 270);
+    expect(project.objects.last.rotationZDegrees, 0);
+  });
 }
