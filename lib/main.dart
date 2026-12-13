@@ -129,9 +129,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
     }
     final file = picked.files.single;
     if (file.bytes == null || file.bytes!.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível ler o arquivo selecionado.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível ler o arquivo selecionado.')),
+        );
+      }
       return;
     }
     try {
