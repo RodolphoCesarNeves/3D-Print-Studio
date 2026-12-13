@@ -464,8 +464,9 @@ class PrintProject extends ChangeNotifier {
     if (!factor.isFinite || factor <= 0) {
       throw ArgumentError.value(factor, 'factor', 'must be finite and greater than zero');
     }
-    final current = _objects.where((object) => object.id == id).firstOrNull;
-    if (current == null) return false;
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0) return false;
+    final current = _objects[index];
     updateDimensions(
       id,
       widthMm: current.widthMm * factor,
