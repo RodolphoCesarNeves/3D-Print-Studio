@@ -390,4 +390,37 @@ void main() {
     expect(project.objects.first.rotationZDegrees, 270);
     expect(project.objects.last.rotationZDegrees, 0);
   });
+
+  test('uniform scaling preserves proportions and scales mesh geometry and volume', () {
+    project.addImportedObject(
+      name: 'shape.stl',
+      widthMm: 10,
+      depthMm: 20,
+      heightMm: 30,
+      meshVolumeCm3: 2,
+      meshTriangles: const [MeshTriangle(1, 2, 3, 4, 5, 6, 7, 8, 9)],
+    );
+    final id = project.objects.single.id;
+
+    expect(project.scaleObjectUniformly(id, 1.5), isTrue);
+    final scaled = project.objects.single;
+    expect(scaled.widthMm, 15);
+    expect(scaled.depthMm, 30);
+    expect(scaled.heightMm, 45);
+    expect(scaled.meshVolumeCm3, closeTo(6.75, 1e-9));
+    expect(scaled.meshTriangles.single.ax, 1.5);
+    expect(scaled.meshTriangles.single.ay, 3);
+    expect(scaled.meshTriangles.single.az, 4.5);
+  });
+
+  test('uniform scaling rejects invalid factors and ignores missing IDs', () {
+    project.addObject();
+    final id = project.objects.single.id;
+    final before = project.objects.single;
+    for (final factor in [0.0, -1.0, double.nan, double.infinity]) {
+      expect(() => project.scaleObjectUniformly(id, factor), throwsArgumentError);
+    }
+    expect(project.objects.single.widthMm, before.widthMm);
+    expect(project.scaleObjectUniformly('missing', 2), isFalse);
+  });
 }
