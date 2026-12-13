@@ -414,10 +414,18 @@ class PrintProject extends ChangeNotifier {
     }
     final index = _objects.indexWhere((object) => object.id == id);
     if (index < 0) return;
-    _objects[index] = _objects[index].copyWith(
+    final current = _objects[index];
+    final scaledMeshVolume = current.meshVolumeCm3 == null
+        ? null
+        : current.meshVolumeCm3! *
+            (widthMm / current.widthMm) *
+            (depthMm / current.depthMm) *
+            (heightMm / current.heightMm);
+    _objects[index] = current.copyWith(
       widthMm: widthMm,
       depthMm: depthMm,
       heightMm: heightMm,
+      meshVolumeCm3: scaledMeshVolume,
     );
     notifyListeners();
   }
