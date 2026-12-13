@@ -1,4 +1,5 @@
 // ignore: deprecated_member_use
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'filament_calculator.dart';
@@ -132,7 +133,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
       return;
     }
     try {
-      final text = String.fromCharCodes(file.bytes!);
+      final raw = file.bytes!;
+      final text = String.fromCharCodes(raw);
       final vertices = <List<double>>[];
       final ext = file.extension?.toLowerCase();
       if (ext == 'obj') {
@@ -146,9 +148,30 @@ class _StudioHomePageState extends State<StudioHomePage> {
           }
         }
       } else if (ext == 'stl') {
+        if (raw.length >= 84) {
+          final data = ByteData.sublistView(raw);
+          final triangleCount = data.getUint32(80, Endian.little);
+          if (84 + triangleCount * 50 == raw.length) {
+            var offset = 84;
+            for (var i = 0; i < triangleCount; i++) {
+              offset += 12;
+              for (var j = 0; j < 3; j++) {
+                vertices.add([
+                  data.getFloat32(offset, Endian.little),
+                  data.getFloat32(offset + 4, Endian.little),
+                  data.getFloat32(offset + 8, Endian.little),
+                ]);
+                offset += 12;
+              }
+              offset += 2;
+            }
+          }
+        }
+        if (vertices.isEmpty) {
         final vertex = RegExp(r'vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)');
         for (final match in vertex.allMatches(text)) {
           vertices.add([double.parse(match.group(1)!), double.parse(match.group(2)!), double.parse(match.group(3)!)]);
+        }
         }
       }
       if (vertices.isEmpty) throw const FormatException('Nenhum vértice reconhecido. STL binário e arquivos 3MF/SCAD ainda não são aceitos nesta etapa.');
@@ -502,6 +525,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             _heroPanel(),
+            if (importedModelName != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Modelo importado: $importedModelName', style: const TextStyle(color: Color(0xFF9FE4C2), fontSize: 12))),
             const SizedBox(height: 22),
             _sectionHeading('MATERIAL E CUSTOS', 'Defina o filamento e os parâmetros'),
             const SizedBox(height: 12),
