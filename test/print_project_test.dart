@@ -1,11 +1,32 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:print_studio/print_project.dart';
+import 'package:print_studio/model_mesh_importer.dart';
 
 void main() {
   late PrintProject project;
 
   setUp(() => project = PrintProject());
   tearDown(() => project.dispose());
+
+  test('scales retained mesh triangles when dimensions change', () {
+    project.addImportedObject(
+      name: 'tetra.stl',
+      widthMm: 10,
+      depthMm: 10,
+      heightMm: 10,
+      meshVolumeCm3: 0.1,
+      meshTriangles: const [
+        MeshTriangle(1, 2, 3, 4, 5, 6, 7, 8, 9),
+      ],
+    );
+    final id = project.objects.single.id;
+    project.updateDimensions(id, widthMm: 20, depthMm: 5, heightMm: 30);
+    final triangle = project.objects.single.meshTriangles.single;
+    expect(triangle.ax, 2);
+    expect(triangle.ay, 1);
+    expect(triangle.az, 9);
+    expect(project.objects.single.meshVolumeCm3, closeTo(0.3, 1e-9));
+  });
 
   test('adds and removes an object', () {
     project.addObject();
