@@ -3,8 +3,6 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
-/// Geometry recovered from a triangle mesh. Volume is the signed-tetrahedron
-/// mesh volume in cm³; it is meaningful for closed, consistently wound meshes.
 class ImportedMesh {
   const ImportedMesh({
     required this.widthMm,
@@ -12,30 +10,22 @@ class ImportedMesh {
     required this.heightMm,
     required this.volumeCm3,
     required this.triangleCount,
-    required this.isWatertightEstimate,
   });
-
   final double widthMm;
   final double depthMm;
   final double heightMm;
   final double volumeCm3;
   final int triangleCount;
-  final bool isWatertightEstimate;
 }
 
 class ModelMeshImporter {
   static ImportedMesh parse(String fileName, List<int> bytes) {
     if (bytes.isEmpty) throw const FormatException('Arquivo vazio.');
-    final extension = fileName.split('.').last.toLowerCase();
-    switch (extension) {
-      case 'stl':
-        return _parseStl(bytes);
-      case 'obj':
-        return _parseObj(utf8.decode(bytes, allowMalformed: true));
-      case '3mf':
-        return _parse3mf(bytes);
-      default:
-        throw FormatException('Formato .$extension não suportado.');
+    switch (fileName.split('.').last.toLowerCase()) {
+      case 'stl': return _parseStl(bytes);
+      case 'obj': return _parseObj(utf8.decode(bytes, allowMalformed: true));
+      case '3mf': return _parse3mf(bytes);
+      default: throw FormatException('Formato não suportado: $fileName');
     }
   }
 
@@ -47,18 +37,18 @@ class ModelMeshImporter {
       if (count > 0 && 84 + count * 50 == bytes.length) {
         var offset = 84;
         for (var i = 0; i < count; i++) {
-          offset += 12; // facet normal
-          final points = <_Point3>[];
+          offset += 12;
+          final triangle = <_Point3>[];
           for (var j = 0; j < 3; j++) {
-            points.add(_Point3(
+            triangle.add(_Point3(
               data.getFloat32(offset, Endian.little),
               data.getFloat32(offset + 4, Endian.little),
               data.getFloat32(offset + 8, Endian.little),
             ));
             offset += 12;
           }
-          offset += 2; // attribute byte count
-          triangles.add(points);
+          offset += 2;
+          triangles.add(triangle);
         }
       }
     }
@@ -108,7 +98,7 @@ class ModelMeshImporter {
   static ImportedMesh _parse3mf(List<int> bytes) {
     final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     final modelFile = archive.findFile('3D/3dmodel.model');
-    if (modelFile == null) throw const FormatException('3MF inválido: 3D/3dmodel.model não encontrado.');
+    if (modelFile == null) throw const FormatException('3MF inválido: modelo 3D não encontrado.');
     final xml = utf8.decode(modelFile.content as List<int>, allowMalformed: true);
     final unitMatch = RegExp(r'<model\b[^>]*\bunit="([^"]+)"').firstMatch(xml);
     final unit = unitMatch?.group(1) ?? 'millimeter';
@@ -127,7 +117,7 @@ class ModelMeshImporter {
     final vertices = RegExp(r'<vertex\b([^>]*)/?>').allMatches(mesh).map((m) {
       final attrs = m.group(1)!;
       double read(String key) {
-        final match = RegExp('\\\b$key="([-+0-9.eE]+)"').firstMatch(attrs);
+        final match = RegExp('\\b$key="([-+0-9.eE]+)"').firstMatch(attrs);
         if (match == null) throw FormatException('Vértice 3MF sem coordenada $key.');
         return double.parse(match.group(1)!) * scale;
       }
@@ -137,10 +127,10 @@ class ModelMeshImporter {
     for (final match in RegExp(r'<triangle\b([^>]*)/?>').allMatches(mesh)) {
       final attrs = match.group(1)!;
       int index(String key) {
-        final value = RegExp('\\\b$key="(\\\d+)"').firstMatch(attrs)?.group(1);
+        final value = RegExp('\\b$key="(\\d+)"').firstMatch(attrs)?.group(1);
         if (value == null) throw FormatException('Triângulo 3MF sem índice $key.');
         final result = int.parse(value);
-        if (result < 0 || result >= vertices.length) throw const FormatException('Índice de triângulo 3MF fora da malha.');
+        if (result >= vertices.length) throw const FormatException('Índice 3MF fora da malha.');
         return result;
       }
       triangles.add([vertices[index('v1')], vertices[index('v2')], vertices[index('v3')]]);
@@ -150,16 +140,17 @@ class ModelMeshImporter {
   }
 
   static ImportedMesh _fromTriangles(List<List<_Point3>> triangles) {
+    if (triangles.isEmpty) throw const FormatException('A malha não contém triângulos.');
     final points = triangles.expand((triangle) => triangle).toList();
     if (points.any((p) => !p.x.isFinite || !p.y.isFinite || !p.z.isFinite)) {
       throw const FormatException('A malha contém coordenadas inválidas.');
     }
     final minX = points.map((p) => p.x).reduce((a, b) => a < b ? a : b);
-    final minY = points.map((p) => p.y).reduce(math.min);
-    final minZ = points.map((p) => p.z).reduce(math.min);
+    final minY = points.map((p) => p.y).reduce((a, b) => a < b ? a : b);
+    final minZ = points.map((p) => p.z).reduce((a, b) => a < b ? a : b);
     final maxX = points.map((p) => p.x).reduce((a, b) => a > b ? a : b);
-    final maxY = points.map((p) => p.y).reduce(math.max);
-    final maxZ = points.map((p) => p.z).reduce(math.max);
+    final maxY = points.map((p) => p.y).reduce((a, b) => a > b ? a : b);
+    final maxZ = points.map((p) => p.z).reduce((a, b) => a > b ? a : b);
     var signedVolumeMm3 = 0.0;
     for (final t in triangles) {
       final a = t[0], b = t[1], c = t[2];
@@ -171,11 +162,9 @@ class ModelMeshImporter {
     }
     final volume = signedVolumeMm3.abs() / 1000;
     final width = maxX - minX, depth = maxY - minY, height = maxZ - minZ;
-    if ([width, depth, height].any((v) => !v.isFinite || v <= 0)) {
-      throw const FormatException('A malha possui dimensões nulas ou inválidas.');
-    }
-    if (!volume.isFinite || volume <= 0) {
-      throw const FormatException('Não foi possível calcular o volume fechado da malha. Verifique se ela é estanque e tem normais consistentes.');
+    if ([width, depth, height].any((v) => !v.isFinite || v <= 0) ||
+        !volume.isFinite || volume <= 0) {
+      throw const FormatException('Volume inválido. Verifique se a malha é fechada e tem orientação consistente.');
     }
     return ImportedMesh(
       widthMm: width,
@@ -183,7 +172,6 @@ class ModelMeshImporter {
       heightMm: height,
       volumeCm3: volume,
       triangleCount: triangles.length,
-      isWatertightEstimate: true,
     );
   }
 }
