@@ -16,6 +16,7 @@ class PrintObject {
     this.positionZmm = 0,
     this.rotationZDegrees = 0,
     this.meshVolumeCm3,
+    this.meshTriangles = const [],
   });
 
   final String id;
@@ -48,6 +49,7 @@ class PrintObject {
     double? positionZmm,
     double? rotationZDegrees,
     double? meshVolumeCm3,
+    List<MeshTriangle>? meshTriangles,
   }) => PrintObject(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -60,6 +62,7 @@ class PrintObject {
         positionZmm: positionZmm ?? this.positionZmm,
         rotationZDegrees: rotationZDegrees ?? this.rotationZDegrees,
         meshVolumeCm3: meshVolumeCm3 ?? this.meshVolumeCm3,
+        meshTriangles: meshTriangles ?? this.meshTriangles,
       );
 }
 
@@ -176,6 +179,7 @@ class PrintProject extends ChangeNotifier {
     required double depthMm,
     required double heightMm,
     double? meshVolumeCm3,
+    List<MeshTriangle> meshTriangles = const [],
   }) {
     if ([widthMm, depthMm, heightMm].any((v) => !v.isFinite || v <= 0) ||
         (meshVolumeCm3 != null && (!meshVolumeCm3.isFinite || meshVolumeCm3 <= 0))) {
@@ -189,6 +193,7 @@ class PrintProject extends ChangeNotifier {
       depthMm: depthMm,
       heightMm: heightMm,
       meshVolumeCm3: meshVolumeCm3,
+      meshTriangles: List.unmodifiable(meshTriangles),
     ));
     notifyListeners();
   }
