@@ -896,6 +896,14 @@ class _StudioHomePageState extends State<StudioHomePage> {
             }
             return Column(
               children: [
+                if (selectedMeshObject != null && selectedMeshObject!.meshTriangles.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                    child: MeshViewer(
+                      triangles: selectedMeshObject!.meshTriangles,
+                      color: Color(selectedMeshObject!.color),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
                   child: _bedPreview(),
