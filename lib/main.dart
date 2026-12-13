@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'filament_calculator.dart';
 import 'filament_spool.dart';
-import 'model_mesh_importer.dart';\nimport 'mesh_viewer.dart';
+import 'model_mesh_importer.dart';
+import 'mesh_viewer.dart';
 import 'print_project.dart';
 
 void main() => runApp(const PrintStudioApp());
@@ -91,7 +92,14 @@ class _StudioHomePageState extends State<StudioHomePage> {
     return value != null && value.isFinite ? value : fallback;
   }
 
-  int get colorChanges => project.colorChangeCount;\n\n  PrintObject? get selectedMeshObject {\n    for (final object in project.objects) {\n      if (object.id == selectedObjectId) return object;\n    }\n    return null;\n  }
+  int get colorChanges => project.colorChangeCount;
+
+  PrintObject? get selectedMeshObject {
+    for (final object in project.objects) {
+      if (object.id == selectedObjectId) return object;
+    }
+    return null;
+  }
 
   FilamentEstimate get estimate {
     final volume = project.totalModelVolumeCm3;
@@ -144,7 +152,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
         widthMm: mesh.widthMm,
         depthMm: mesh.depthMm,
         heightMm: mesh.heightMm,
-        meshVolumeCm3: mesh.volumeCm3,\n        meshTriangles: mesh.triangles,
+        meshVolumeCm3: mesh.volumeCm3,
+        meshTriangles: mesh.triangles,
       );
       if (mounted) {
         setState(() {
@@ -569,7 +578,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
               children: [
                 Text('SEU PRÓXIMO PROJETO', style: TextStyle(color: Color(0xFF8FE2FF), fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold)),
                 SizedBox(height: 9),
-                Text('Crie. Ajuste.\nImprima.', style: TextStyle(fontSize: 26, height: 1.08, fontWeight: FontWeight.w800)),
+                Text('Crie. Ajuste.
+Imprima.', style: TextStyle(fontSize: 26, height: 1.08, fontWeight: FontWeight.w800)),
                 SizedBox(height: 9),
                 Text('Organize peças e acompanhe custos em um só lugar.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
               ],
