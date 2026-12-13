@@ -56,7 +56,7 @@ class ModelMeshImporter {
     if (bytes.length >= 84) {
       final data = ByteData.sublistView(Uint8List.fromList(bytes));
       final count = data.getUint32(80, Endian.little);
-      if (count > 0 && 84 + count * 50 == bytes.length) {
+      if (count > 0 && 84 + count * 50 <= bytes.length) {
         var offset = 84;
         for (var i = 0; i < count; i++) {
           offset += 12;
