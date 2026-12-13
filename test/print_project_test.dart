@@ -38,6 +38,23 @@ void main() {
     expect(() => project.setObjectRotation(id, double.nan), throwsArgumentError);
   });
 
+  test('preserves imported build-item placement on the print bed', () {
+    project.addImportedObject(
+      name: 'instance.3mf',
+      widthMm: 10,
+      depthMm: 20,
+      heightMm: 30,
+      positionXmm: 12.5,
+      positionYmm: 7.25,
+      positionZmm: 2,
+    );
+    final object = project.objects.single;
+    expect(object.positionXmm, 12.5);
+    expect(object.positionYmm, 7.25);
+    expect(object.positionZmm, 2);
+    expect(project.objectsOutsideBed(PrinterProfile.ad5x), isEmpty);
+  });
+
   test('adds and removes an object', () {
     project.addObject();
     expect(project.objects, hasLength(1));

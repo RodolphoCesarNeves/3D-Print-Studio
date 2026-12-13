@@ -159,6 +159,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
           heightMm: mesh.heightMm,
           meshVolumeCm3: mesh.volumeCm3,
           meshTriangles: mesh.triangles,
+          positionXmm: mesh.originXmm,
+          positionYmm: mesh.originYmm,
+          positionZmm: mesh.originZmm,
         );
       }
       final totalTriangles = meshes.fold<int>(0, (sum, mesh) => sum + mesh.triangleCount);

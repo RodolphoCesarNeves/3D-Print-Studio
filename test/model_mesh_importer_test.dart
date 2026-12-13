@@ -105,6 +105,9 @@ f 2 3 4
     expect(meshes, hasLength(2));
     expect(meshes[0].triangleCount, 4);
     expect(meshes[1].widthMm, closeTo(1, 1e-9));
+    expect(meshes[0].originXmm, closeTo(0, 1e-9));
+    expect(meshes[1].originXmm, closeTo(10, 1e-9));
+    expect(meshes[1].originYmm, closeTo(0, 1e-9));
   });
 
   test('applies 3MF build item scale transform to mesh dimensions', () {
