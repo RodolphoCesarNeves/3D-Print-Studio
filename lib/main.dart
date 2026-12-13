@@ -1,9 +1,9 @@
-import 'dart:typed_data';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'filament_calculator.dart';
 import 'filament_spool.dart';
+import 'model_mesh_importer.dart';
 import 'print_project.dart';
 
 void main() => runApp(const PrintStudioApp());
@@ -93,7 +93,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   int get colorChanges => project.colorChangeCount;
 
   FilamentEstimate get estimate {
-    final volume = project.totalBoundingBoxVolumeCm3;
+    final volume = project.totalModelVolumeCm3;
     // Preview approximation only; actual consumption requires mesh analysis
     // and slicer extrusion statistics.
     final effectiveVolume = volume * (0.12 + 0.88 * infillPercent / 100);
@@ -121,7 +121,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   Future<void> _importModel() async {
     final picked = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['stl', 'obj'],
+      allowedExtensions: const ['stl', 'obj', '3mf'],
       withData: true,
     );
     if (picked == null || picked.files.isEmpty) {
@@ -137,59 +137,23 @@ class _StudioHomePageState extends State<StudioHomePage> {
       return;
     }
     try {
-      final raw = file.bytes!;
-      final text = String.fromCharCodes(raw);
-      final vertices = <List<double>>[];
-      final ext = file.extension?.toLowerCase();
-      if (ext == 'obj') {
-        for (final line in text.split('\n')) {
-          final parts = line.trim().split(RegExp(r'\s+'));
-          if (parts.length >= 4 && parts.first == 'v') {
-            final xyz = parts.skip(1).take(3).map(double.tryParse).toList();
-            if (xyz.every((v) => v != null && v.isFinite)) {
-              vertices.add(xyz.cast<double>());
-            }
-          }
-        }
-      } else if (ext == 'stl') {
-        if (raw.length >= 84) {
-          final data = ByteData.sublistView(raw);
-          final triangleCount = data.getUint32(80, Endian.little);
-          if (84 + triangleCount * 50 == raw.length) {
-            var offset = 84;
-            for (var i = 0; i < triangleCount; i++) {
-              offset += 12;
-              for (var j = 0; j < 3; j++) {
-                vertices.add([
-                  data.getFloat32(offset, Endian.little),
-                  data.getFloat32(offset + 4, Endian.little),
-                  data.getFloat32(offset + 8, Endian.little),
-                ]);
-                offset += 12;
-              }
-              offset += 2;
-            }
-          }
-        }
-        if (vertices.isEmpty) {
-        final vertex = RegExp(r'vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)');
-        for (final match in vertex.allMatches(text)) {
-          vertices.add([double.parse(match.group(1)!), double.parse(match.group(2)!), double.parse(match.group(3)!)]);
-        }
-        }
-      }
-      if (vertices.isEmpty) throw const FormatException('Nenhum vértice reconhecido. STL binário e arquivos 3MF/SCAD ainda não são aceitos nesta etapa.');
-      final xs = vertices.map((v) => v[0]).toList();
-      final ys = vertices.map((v) => v[1]).toList();
-      final zs = vertices.map((v) => v[2]).toList();
-      final width = xs.reduce((a,b) => a < b ? a : b);
-      final depth = ys.reduce((a,b) => a < b ? a : b);
-      final height = zs.reduce((a,b) => a < b ? a : b);
-      final maxX = xs.reduce((a,b) => a > b ? a : b);
-      final maxY = ys.reduce((a,b) => a > b ? a : b);
-      final maxZ = zs.reduce((a,b) => a > b ? a : b);
-      project.addImportedObject(name: file.name, widthMm: maxX-width, depthMm: maxY-depth, heightMm: maxZ-height);
+      final mesh = ModelMeshImporter.parse(file.name, file.bytes!);
+      project.addImportedObject(
+        name: file.name,
+        widthMm: mesh.widthMm,
+        depthMm: mesh.depthMm,
+        heightMm: mesh.heightMm,
+        meshVolumeCm3: mesh.volumeCm3,
+      );
       if (mounted) setState(() => importedModelName = file.name);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(
+            'Malha importada: ${mesh.triangleCount} triângulos • '
+            '${mesh.volumeCm3.toStringAsFixed(2)} cm³ estimados.',
+          )),
+        );
+      }
     } on FormatException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     } catch (error) {
