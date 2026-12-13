@@ -18,6 +18,9 @@ class ImportedMesh {
     required this.volumeCm3,
     required this.triangleCount,
     required this.triangles,
+    this.originXmm = 0,
+    this.originYmm = 0,
+    this.originZmm = 0,
   });
   final double widthMm;
   final double depthMm;
@@ -25,6 +28,10 @@ class ImportedMesh {
   final double volumeCm3;
   final int triangleCount;
   final List<MeshTriangle> triangles;
+  /// Original 3MF build-item origin in millimeters, before mesh normalization.
+  final double originXmm;
+  final double originYmm;
+  final double originZmm;
 }
 
 class ModelMeshImporter {
@@ -190,12 +197,13 @@ class ModelMeshImporter {
           (m[6] * p.x + m[7] * p.y + m[8] * p.z + m[11] * unitScale),
         ),
       ).toList()).toList();
-      result.add(_fromTriangles(transformed));
+      result.add(_fromTriangles(transformed, preserveOrigin: true));
     }
     return List.unmodifiable(result);
   }
 
-  static ImportedMesh _fromTriangles(List<List<_Point3>> triangles) {
+  static ImportedMesh _fromTriangles(
+    List<List<_Point3>> triangles, {bool preserveOrigin = false}) {
     if (triangles.isEmpty) throw const FormatException('A malha não contém triângulos.');
     final points = triangles.expand((triangle) => triangle).toList();
     if (points.any((p) => !p.x.isFinite || !p.y.isFinite || !p.z.isFinite)) {
@@ -228,6 +236,9 @@ class ModelMeshImporter {
       heightMm: height,
       volumeCm3: volume,
       triangleCount: triangles.length,
+      originXmm: preserveOrigin ? minX : 0,
+      originYmm: preserveOrigin ? minY : 0,
+      originZmm: preserveOrigin ? minZ : 0,
       triangles: List.unmodifiable(triangles.map((t) => MeshTriangle(
         t[0].x - minX, t[0].y - minY, t[0].z - minZ,
         t[1].x - minX, t[1].y - minY, t[1].z - minZ,
