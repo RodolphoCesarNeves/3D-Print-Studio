@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'filament_calculator.dart';
 import 'filament_spool.dart';
 import 'print_project.dart';
@@ -71,6 +72,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final formKey = GlobalKey<FormState>();
   FilamentMaterial material = FilamentMaterial.defaults.first;
   double infillPercent = 20;
+  String? importedModelName;
 
   @override
   void dispose() {
@@ -115,9 +117,62 @@ class _StudioHomePageState extends State<StudioHomePage> {
 
   void _refresh() => setState(() {});
 
+  Future<void> _importModel() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['stl', 'obj'],
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty) return;
+    final file = picked.files.single;
+    if (file.bytes == null || file.bytes!.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível ler o arquivo selecionado.')),
+      );
+      return;
+    }
+    try {
+      final text = String.fromCharCodes(file.bytes!);
+      final vertices = <List<double>>[];
+      final ext = file.extension?.toLowerCase();
+      if (ext == 'obj') {
+        for (final line in text.split('\n')) {
+          final parts = line.trim().split(RegExp(r'\s+'));
+          if (parts.length >= 4 && parts.first == 'v') {
+            final xyz = parts.skip(1).take(3).map(double.tryParse).toList();
+            if (xyz.every((v) => v != null && v.isFinite)) {
+              vertices.add(xyz.cast<double>());
+            }
+          }
+        }
+      } else if (ext == 'stl') {
+        final vertex = RegExp(r'vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)');
+        for (final match in vertex.allMatches(text)) {
+          vertices.add([double.parse(match.group(1)!), double.parse(match.group(2)!), double.parse(match.group(3)!)]);
+        }
+      }
+      if (vertices.isEmpty) throw const FormatException('Nenhum vértice reconhecido. STL binário e arquivos 3MF/SCAD ainda não são aceitos nesta etapa.');
+      final xs = vertices.map((v) => v[0]).toList();
+      final ys = vertices.map((v) => v[1]).toList();
+      final zs = vertices.map((v) => v[2]).toList();
+      final width = xs.reduce((a,b) => a < b ? a : b);
+      final depth = ys.reduce((a,b) => a < b ? a : b);
+      final height = zs.reduce((a,b) => a < b ? a : b);
+      final maxX = xs.reduce((a,b) => a > b ? a : b);
+      final maxY = ys.reduce((a,b) => a > b ? a : b);
+      final maxZ = zs.reduce((a,b) => a > b ? a : b);
+      project.addImportedObject(name: file.name, widthMm: maxX-width, depthMm: maxY-depth, heightMm: maxZ-height);
+      if (mounted) setState(() => importedModelName = file.name);
+    } on FormatException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Falha ao importar modelo: $error')));
+    }
+  }
+
   Future<void> _addSpool() async {
     final brand = TextEditingController(text: 'Genérico');
-    final color = TextEditingController();
+    var selectedSpoolColor = 'Preto';
     final initial = TextEditingController(text: '1000');
     final remaining = TextEditingController(text: '1000');
     final price = TextEditingController(text: '120');
@@ -142,7 +197,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   onChanged: (value) { if (value != null) selectedMaterial = value; },
                 ),
                 const SizedBox(height: 10),
-                TextFormField(controller: color, decoration: const InputDecoration(labelText: 'Cor'), validator: _requiredText),
+                DropdownButtonFormField<String>(initialValue: selectedSpoolColor, decoration: const InputDecoration(labelText: 'Cor'), items: _spoolColorNames.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(), onChanged: (value) { if (value != null) selectedSpoolColor = value; }),
                 const SizedBox(height: 10),
                 _spoolNumberField(initial, 'Peso inicial (g)', positive: true),
                 const SizedBox(height: 10),
@@ -176,7 +231,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       spoolInventory.add(
         brand: brand.text,
         material: selectedMaterial,
-        color: color.text,
+        color: selectedSpoolColor,
         initialWeightGrams: _parseNumber(initial.text),
         remainingWeightGrams: _parseNumber(remaining.text),
         pricePerKg: _parseNumber(price.text),
@@ -184,7 +239,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       setState(() {});
     }
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    brand.dispose(); color.dispose(); initial.dispose(); remaining.dispose(); price.dispose();
+    brand.dispose(); initial.dispose(); remaining.dispose(); price.dispose();
   }
 
   String? _requiredText(String? value) =>
@@ -435,8 +490,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
         actions: [
           IconButton(
             tooltip: 'Adicionar objeto',
-            onPressed: () => setState(project.addObject),
-            icon: const Icon(Icons.add_box_rounded),
+            onPressed: _importModel,
+            icon: const Icon(Icons.file_open_rounded),
           ),
           const SizedBox(width: 8),
         ],
@@ -477,11 +532,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => setState(project.addObject),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Nova peça'),
-      ),
+
     );
   }
 
@@ -754,12 +805,12 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     const SizedBox(height: 10),
                     const Text('Sua mesa está vazia', style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 5),
-                    const Text('Adicione uma peça para começar seu projeto.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    const Text('Importe um modelo STL ou OBJ para começar.', style: TextStyle(color: Colors.white54, fontSize: 12)),
                     const SizedBox(height: 14),
                     OutlinedButton.icon(
-                      onPressed: () => setState(project.addObject),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Adicionar primeira peça'),
+                      onPressed: _importModel,
+                      icon: const Icon(Icons.file_open_rounded),
+                      label: const Text('Importar modelo STL / OBJ'),
                     ),
                   ],
                 ),
@@ -888,6 +939,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ),
       );
 }
+
+const _spoolColorNames = <String>['Preto', 'Branco', 'Cinza', 'Vermelho', 'Laranja', 'Amarelo', 'Verde', 'Azul', 'Roxo', 'Rosa'];
 
 class _BrandMark extends StatelessWidget {
   const _BrandMark({required this.size});
