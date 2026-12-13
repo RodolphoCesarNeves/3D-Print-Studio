@@ -26,6 +26,7 @@ class FilamentEstimate {
     required this.purgeMassGrams,
     required this.totalMassGrams,
     required this.totalMassKg,
+    required this.filamentLengthMeters,
     required this.cost,
   });
 
@@ -33,6 +34,7 @@ class FilamentEstimate {
   final double purgeMassGrams;
   final double totalMassGrams;
   final double totalMassKg;
+  final double filamentLengthMeters;
   final double cost;
 }
 
@@ -73,11 +75,13 @@ class FilamentCalculator {
     required double purgePerColorChangeGrams,
     required int colorChanges,
     required double wastePercent,
+    double filamentDiameterMm = 1.75,
   }) {
     _requireFiniteNonNegative(effectiveVolumeCm3, 'effectiveVolumeCm3');
     _requireFiniteNonNegative(pricePerKg, 'pricePerKg');
     _requireFiniteNonNegative(purgePerColorChangeGrams, 'purgePerColorChangeGrams');
     _requireFiniteNonNegative(wastePercent, 'wastePercent');
+    _requireFinitePositive(filamentDiameterMm, 'filamentDiameterMm');
     if (colorChanges < 0) {
       throw ArgumentError.value(colorChanges, 'colorChanges', 'must be >= 0');
     }
@@ -87,11 +91,15 @@ class FilamentCalculator {
     final purgeMass = colorChanges * purgePerColorChangeGrams;
     final totalMass = (modelMass + purgeMass) * (1 + wastePercent / 100);
     final kg = totalMass / 1000;
+    final filamentVolumeMm3 = totalMass / material.densityGPerCm3 * 1000;
+    final filamentAreaMm2 = math.pi * math.pow(filamentDiameterMm / 2, 2);
+    final filamentLengthMeters = filamentVolumeMm3 / filamentAreaMm2 / 1000;
     return FilamentEstimate(
       modelMassGrams: modelMass,
       purgeMassGrams: purgeMass,
       totalMassGrams: totalMass,
       totalMassKg: kg,
+      filamentLengthMeters: filamentLengthMeters,
       cost: kg * pricePerKg,
     );
   }
