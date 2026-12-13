@@ -376,6 +376,20 @@ class PrintProject extends ChangeNotifier {
     return true;
   }
 
+  bool setObjectPosition(String id, {required double xMm, required double yMm}) {
+    if (![xMm, yMm].every((value) => value.isFinite)) {
+      throw ArgumentError('Object position must be finite.');
+    }
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0) return false;
+    _objects[index] = _objects[index].copyWith(
+      positionXmm: xMm.clamp(0, PrinterProfile.ad5x.widthMm - _objects[index].footprintWidthMm).toDouble(),
+      positionYmm: yMm.clamp(0, PrinterProfile.ad5x.depthMm - _objects[index].footprintDepthMm).toDouble(),
+    );
+    notifyListeners();
+    return true;
+  }
+
   void rotateAllObjects({double degrees = 180}) {
     if (!degrees.isFinite) throw ArgumentError.value(degrees, 'degrees');
     for (var i = 0; i < _objects.length; i++) {
