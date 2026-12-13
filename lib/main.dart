@@ -146,15 +146,23 @@ class _StudioHomePageState extends State<StudioHomePage> {
       return;
     }
     try {
-      final mesh = ModelMeshImporter.parse(file.name, file.bytes!);
-      project.addImportedObject(
-        name: file.name,
-        widthMm: mesh.widthMm,
-        depthMm: mesh.depthMm,
-        heightMm: mesh.heightMm,
-        meshVolumeCm3: mesh.volumeCm3,
-        meshTriangles: mesh.triangles,
-      );
+      final meshes = ModelMeshImporter.parseAll(file.name, file.bytes!);
+      for (var index = 0; index < meshes.length; index++) {
+        final mesh = meshes[index];
+        final objectName = meshes.length == 1
+            ? file.name
+            : '${file.name} • peça ${index + 1}';
+        project.addImportedObject(
+          name: objectName,
+          widthMm: mesh.widthMm,
+          depthMm: mesh.depthMm,
+          heightMm: mesh.heightMm,
+          meshVolumeCm3: mesh.volumeCm3,
+          meshTriangles: mesh.triangles,
+        );
+      }
+      final totalTriangles = meshes.fold<int>(0, (sum, mesh) => sum + mesh.triangleCount);
+      final totalVolume = meshes.fold<double>(0, (sum, mesh) => sum + mesh.volumeCm3);
       if (mounted) {
         setState(() {
           importedModelName = file.name;
@@ -164,8 +172,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(
-            'Malha importada: ${mesh.triangleCount} triângulos • '
-            '${mesh.volumeCm3.toStringAsFixed(2)} cm³ estimados.',
+            '${meshes.length} peça(s) importada(s) • $totalTriangles triângulos • '
+            '${totalVolume.toStringAsFixed(2)} cm³ estimados.',
           )),
         );
       }
