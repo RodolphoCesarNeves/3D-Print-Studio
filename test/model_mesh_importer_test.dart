@@ -78,7 +78,7 @@ f 2 3 4
 ''';
     final archive = Archive()
       ..addFile(ArchiveFile('3D/3dmodel.model', utf8.encode(model).length, utf8.encode(model)));
-    final bytes = ZipEncoder().encode(archive)!;
+    final bytes = ZipEncoder().encode(archive);
     final mesh = ModelMeshImporter.parse('tetra.3mf', bytes);
     expect(mesh.widthMm, closeTo(1, 1e-9));
     expect(mesh.volumeCm3, closeTo(1 / 6000, 1e-9));
