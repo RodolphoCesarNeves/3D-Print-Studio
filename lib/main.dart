@@ -516,8 +516,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
             _estimatePanel(result),
             const SizedBox(height: 14),
             const Text(
-              'Atenção: cálculo preliminar baseado em volume aproximado. '
-              'O consumo real depende da malha, paredes, suportes e fatiamento.',
+              'Atenção: estimativa baseada no volume da malha e nos parâmetros informados. '
+              'O consumo real varia com paredes, suportes, purga, perfil e fatiamento. Use o slicer para o valor final.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.5),
             ),
@@ -885,6 +885,12 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   const SizedBox(width: 10),
                   Expanded(child: _statTile('PURGA', FilamentCalculator.formatMass(result.purgeMassGrams), Icons.color_lens_outlined)),
                 ],
+              ),
+              const SizedBox(height: 10),
+              _statTile(
+                'COMPRIMENTO ESTIMADO DE FILAMENTO (1,75 mm)',
+                '${result.filamentLengthMeters.toStringAsFixed(2)} m',
+                Icons.straighten_rounded,
               ),
               const SizedBox(height: 10),
               Container(
