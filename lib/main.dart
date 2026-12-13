@@ -146,10 +146,12 @@ class _StudioHomePageState extends State<StudioHomePage> {
         heightMm: mesh.heightMm,
         meshVolumeCm3: mesh.volumeCm3,
       );
-      if (mounted) setState(() {
-        importedModelName = file.name;
-        selectedObjectId = project.objects.last.id;
-      });
+      if (mounted) {
+        setState(() {
+          importedModelName = file.name;
+          selectedObjectId = project.objects.last.id;
+        });
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(
@@ -905,12 +907,20 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         if (value == 'rotate') setState(() => project.rotateObject(object.id));
                         if (value == 'clone') setState(() => project.duplicateObject(object));
                         if (value == 'replicas') _replicateObject(object);
-                        if (value == 'delete') setState(() {
-                          project.removeObject(object.id);
-                          if (selectedObjectId == object.id) selectedObjectId = project.objects.isEmpty ? null : project.objects.first.id;
-                        });
-                        if (value == 'up') setState(() => project.moveObject(object.id, offset: -1));
-                        if (value == 'down') setState(() => project.moveObject(object.id, offset: 1));
+                        if (value == 'delete') {
+                          setState(() {
+                            project.removeObject(object.id);
+                            if (selectedObjectId == object.id) {
+                              selectedObjectId = project.objects.isEmpty ? null : project.objects.first.id;
+                            }
+                          });
+                        }
+                        if (value == 'up') {
+                          setState(() => project.moveObject(object.id, offset: -1));
+                        }
+                        if (value == 'down') {
+                          setState(() => project.moveObject(object.id, offset: 1));
+                        }
                       },
                       itemBuilder: (_) {
                         final index = project.objects.indexWhere((item) => item.id == object.id);
