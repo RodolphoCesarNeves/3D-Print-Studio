@@ -28,12 +28,17 @@ class ImportedMesh {
 }
 
 class ModelMeshImporter {
-  static ImportedMesh parse(String fileName, List<int> bytes) {
+  static ImportedMesh parse(String fileName, List<int> bytes) =>
+      parseAll(fileName, bytes).first;
+
+  /// Imports every printable build item. STL and OBJ contain a single scene;
+  /// 3MF may contain several objects and repeated, transformed instances.
+  static List<ImportedMesh> parseAll(String fileName, List<int> bytes) {
     if (bytes.isEmpty) throw const FormatException('Arquivo vazio.');
     switch (fileName.split('.').last.toLowerCase()) {
-      case 'stl': return _parseStl(bytes);
-      case 'obj': return _parseObj(utf8.decode(bytes, allowMalformed: true));
-      case '3mf': return _parse3mf(bytes);
+      case 'stl': return [_parseStl(bytes)];
+      case 'obj': return [_parseObj(utf8.decode(bytes, allowMalformed: true))];
+      case '3mf': return _parse3mfAll(bytes);
       default: throw FormatException('Formato não suportado: $fileName');
     }
   }
@@ -104,14 +109,16 @@ class ModelMeshImporter {
     return _fromTriangles(triangles);
   }
 
-  static ImportedMesh _parse3mf(List<int> bytes) {
+  static ImportedMesh _parse3mf(List<int> bytes) => _parse3mfAll(bytes).first;
+
+  static List<ImportedMesh> _parse3mfAll(List<int> bytes) {
     final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     final modelFile = archive.findFile('3D/3dmodel.model');
     if (modelFile == null) throw const FormatException('3MF inválido: modelo 3D não encontrado.');
     final xml = utf8.decode(modelFile.content as List<int>, allowMalformed: true);
-    final unitMatch = RegExp(r'<model\b[^>]*\bunit="([^"]+)"').firstMatch(xml);
+    final unitMatch = RegExp(r'<model\\b[^>]*\\bunit="([^"]+)"').firstMatch(xml);
     final unit = unitMatch?.group(1) ?? 'millimeter';
-    final scale = switch (unit) {
+    final unitScale = switch (unit) {
       'micron' => 0.001,
       'millimeter' => 1.0,
       'centimeter' => 10.0,
@@ -120,32 +127,74 @@ class ModelMeshImporter {
       'meter' => 1000.0,
       _ => throw FormatException('Unidade 3MF não suportada: $unit'),
     };
-    final meshMatch = RegExp(r'<mesh\b[^>]*>([\s\S]*?)</mesh>').firstMatch(xml);
-    if (meshMatch == null) throw const FormatException('3MF não contém uma malha triangular.');
-    final mesh = meshMatch.group(1)!;
-    final vertices = RegExp(r'<vertex\b([^>]*)/?>').allMatches(mesh).map((m) {
-      final attrs = m.group(1)!;
-      double read(String key) {
-        final match = RegExp('\\b$key="([-+0-9.eE]+)"').firstMatch(attrs);
-        if (match == null) throw FormatException('Vértice 3MF sem coordenada $key.');
-        return double.parse(match.group(1)!) * scale;
+
+    final objects = <String, List<List<_Point3>>>{};
+    final objectPattern = RegExp(r'<object\\b([^>]*)>([\\s\\S]*?)</object>');
+    for (final objectMatch in objectPattern.allMatches(xml)) {
+      final id = RegExp(r'\\bid="([^"]+)"').firstMatch(objectMatch.group(1)!)?.group(1);
+      final meshMatch = RegExp(r'<mesh\\b[^>]*>([\\s\\S]*?)</mesh>').firstMatch(objectMatch.group(2)!);
+      if (id == null || meshMatch == null) continue;
+      final mesh = meshMatch.group(1)!;
+      final vertices = RegExp(r'<vertex\\b([^>]*)/?>').allMatches(mesh).map((m) {
+        final attrs = m.group(1)!;
+        double read(String key) {
+          final match = RegExp('\\\\b$key="([-+0-9.eE]+)"').firstMatch(attrs);
+          if (match == null) throw FormatException('Vértice 3MF sem coordenada $key.');
+          final value = double.parse(match.group(1)!);
+          if (!value.isFinite) throw const FormatException('Coordenada 3MF inválida.');
+          return value * unitScale;
+        }
+        return _Point3(read('x'), read('y'), read('z'));
+      }).toList();
+      final triangles = <List<_Point3>>[];
+      for (final match in RegExp(r'<triangle\\b([^>]*)/?>').allMatches(mesh)) {
+        final attrs = match.group(1)!;
+        int index(String key) {
+          final value = RegExp('\\\\b$key="(\\\\d+)"').firstMatch(attrs)?.group(1);
+          if (value == null) throw FormatException('Triângulo 3MF sem índice $key.');
+          final result = int.parse(value);
+          if (result >= vertices.length) throw const FormatException('Índice 3MF fora da malha.');
+          return result;
+        }
+        triangles.add([vertices[index('v1')], vertices[index('v2')], vertices[index('v3')]]);
       }
-      return _Point3(read('x'), read('y'), read('z'));
-    }).toList();
-    final triangles = <List<_Point3>>[];
-    for (final match in RegExp(r'<triangle\b([^>]*)/?>').allMatches(mesh)) {
-      final attrs = match.group(1)!;
-      int index(String key) {
-        final value = RegExp('\\b$key="(\\d+)"').firstMatch(attrs)?.group(1);
-        if (value == null) throw FormatException('Triângulo 3MF sem índice $key.');
-        final result = int.parse(value);
-        if (result >= vertices.length) throw const FormatException('Índice 3MF fora da malha.');
-        return result;
-      }
-      triangles.add([vertices[index('v1')], vertices[index('v2')], vertices[index('v3')]]);
+      if (triangles.isNotEmpty) objects[id] = triangles;
     }
-    if (triangles.isEmpty) throw const FormatException('3MF sem triângulos no primeiro objeto de malha.');
-    return _fromTriangles(triangles);
+    if (objects.isEmpty) throw const FormatException('3MF não contém objetos com malhas triangulares.');
+
+    final items = <({String objectId, List<double> transform})>[];
+    for (final match in RegExp(r'<item\\b([^>]*)/?>').allMatches(xml)) {
+      final attrs = match.group(1)!;
+      final id = RegExp(r'\\bobjectid="([^"]+)"').firstMatch(attrs)?.group(1);
+      if (id == null || !objects.containsKey(id)) continue;
+      final raw = RegExp(r'\\btransform="([^"]+)"').firstMatch(attrs)?.group(1);
+      final values = raw == null
+          ? <double>[1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          : raw.trim().split(RegExp(r'\\s+')).map(double.parse).toList();
+      if (values.length != 12 || values.any((v) => !v.isFinite)) {
+        throw const FormatException('Transformação 3MF inválida.');
+      }
+      items.add((objectId: id, transform: values));
+    }
+    if (items.isEmpty) {
+      for (final id in objects.keys) {
+        items.add((objectId: id, transform: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]));
+      }
+    }
+
+    final result = <ImportedMesh>[];
+    for (final item in items) {
+      final m = item.transform;
+      final transformed = objects[item.objectId]!.map((triangle) => triangle.map((p) =>
+        _Point3(
+          (m[0] * p.x + m[1] * p.y + m[2] * p.z + m[9]) ,
+          (m[3] * p.x + m[4] * p.y + m[5] * p.z + m[10]),
+          (m[6] * p.x + m[7] * p.y + m[8] * p.z + m[11]),
+        ),
+      ).toList()).toList();
+      result.add(_fromTriangles(transformed));
+    }
+    return List.unmodifiable(result);
   }
 
   static ImportedMesh _fromTriangles(List<List<_Point3>> triangles) {
