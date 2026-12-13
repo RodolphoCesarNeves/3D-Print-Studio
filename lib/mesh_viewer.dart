@@ -93,7 +93,7 @@ class _MeshPainter extends CustomPainter {
     }
     faces.sort((a,b)=>a.depth.compareTo(b.depth));
     for(final face in faces) {
-      final path=Path()..addPolygon(face.points,true);
+      final path=Path()..addPolygon(face.points, true);
       final paint=Paint()..color=color.withValues(alpha: face.shade)..style=PaintingStyle.fill;
       canvas.drawPath(path,paint);
       canvas.drawPath(path,Paint()..color=Colors.white.withValues(alpha:0.13)..style=PaintingStyle.stroke..strokeWidth:0.45);
