@@ -85,4 +85,17 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('reports filament length from estimated mass and material density', () {
+    final result = FilamentCalculator.estimate(
+      effectiveVolumeCm3: 10,
+      material: FilamentMaterial.defaults.first,
+      pricePerKg: 100,
+      purgePerColorChangeGrams: 0,
+      colorChanges: 0,
+      wastePercent: 0,
+    );
+    expect(result.filamentLengthMeters, greaterThan(0));
+    expect(result.filamentLengthMeters, closeTo(10 * 1000 / (3.141592653589793 * 0.875 * 0.875) / 1000, 0.001));
+  });
 }

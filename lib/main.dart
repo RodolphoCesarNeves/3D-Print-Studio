@@ -1,7 +1,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'filament_calculator.dart';
 import 'filament_spool.dart';
+import 'model_mesh_importer.dart';
+import 'mesh_viewer.dart';
 import 'print_project.dart';
 
 void main() => runApp(const PrintStudioApp());
@@ -71,6 +74,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final formKey = GlobalKey<FormState>();
   FilamentMaterial material = FilamentMaterial.defaults.first;
   double infillPercent = 20;
+  String? importedModelName;
+  String? selectedObjectId;
 
   @override
   void dispose() {
@@ -89,8 +94,15 @@ class _StudioHomePageState extends State<StudioHomePage> {
 
   int get colorChanges => project.colorChangeCount;
 
+  PrintObject? get selectedMeshObject {
+    for (final object in project.objects) {
+      if (object.id == selectedObjectId) return object;
+    }
+    return null;
+  }
+
   FilamentEstimate get estimate {
-    final volume = project.totalBoundingBoxVolumeCm3;
+    final volume = project.totalModelVolumeCm3;
     // Preview approximation only; actual consumption requires mesh analysis
     // and slicer extrusion statistics.
     final effectiveVolume = volume * (0.12 + 0.88 * infillPercent / 100);
@@ -115,9 +127,58 @@ class _StudioHomePageState extends State<StudioHomePage> {
 
   void _refresh() => setState(() {});
 
+  Future<void> _importModel() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['stl', 'obj', '3mf'],
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty) {
+      return;
+    }
+    final file = picked.files.single;
+    if (file.bytes == null || file.bytes!.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível ler o arquivo selecionado.')),
+        );
+      }
+      return;
+    }
+    try {
+      final mesh = ModelMeshImporter.parse(file.name, file.bytes!);
+      project.addImportedObject(
+        name: file.name,
+        widthMm: mesh.widthMm,
+        depthMm: mesh.depthMm,
+        heightMm: mesh.heightMm,
+        meshVolumeCm3: mesh.volumeCm3,
+        meshTriangles: mesh.triangles,
+      );
+      if (mounted) {
+        setState(() {
+          importedModelName = file.name;
+          selectedObjectId = project.objects.last.id;
+        });
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(
+            'Malha importada: ${mesh.triangleCount} triângulos • '
+            '${mesh.volumeCm3.toStringAsFixed(2)} cm³ estimados.',
+          )),
+        );
+      }
+    } on FormatException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Falha ao importar modelo: $error')));
+    }
+  }
+
   Future<void> _addSpool() async {
     final brand = TextEditingController(text: 'Genérico');
-    final color = TextEditingController();
+    var selectedSpoolColor = 'Preto';
     final initial = TextEditingController(text: '1000');
     final remaining = TextEditingController(text: '1000');
     final price = TextEditingController(text: '120');
@@ -142,7 +203,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   onChanged: (value) { if (value != null) selectedMaterial = value; },
                 ),
                 const SizedBox(height: 10),
-                TextFormField(controller: color, decoration: const InputDecoration(labelText: 'Cor'), validator: _requiredText),
+                DropdownButtonFormField<String>(initialValue: selectedSpoolColor, decoration: const InputDecoration(labelText: 'Cor'), items: _spoolColorNames.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(), onChanged: (value) { if (value != null) selectedSpoolColor = value; }),
                 const SizedBox(height: 10),
                 _spoolNumberField(initial, 'Peso inicial (g)', positive: true),
                 const SizedBox(height: 10),
@@ -176,7 +237,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       spoolInventory.add(
         brand: brand.text,
         material: selectedMaterial,
-        color: color.text,
+        color: selectedSpoolColor,
         initialWeightGrams: _parseNumber(initial.text),
         remainingWeightGrams: _parseNumber(remaining.text),
         pricePerKg: _parseNumber(price.text),
@@ -184,7 +245,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       setState(() {});
     }
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    brand.dispose(); color.dispose(); initial.dispose(); remaining.dispose(); price.dispose();
+    brand.dispose(); initial.dispose(); remaining.dispose(); price.dispose();
   }
 
   String? _requiredText(String? value) =>
@@ -301,6 +362,22 @@ class _StudioHomePageState extends State<StudioHomePage> {
     spacing.dispose();
   }
 
+  void _deleteSelectedObject() {
+    final id = selectedObjectId;
+    if (id == null) return;
+    project.removeObject(id);
+    setState(() => selectedObjectId = project.objects.isEmpty ? null : project.objects.first.id);
+  }
+
+  void _keepOnlySelectedObject() {
+    final id = selectedObjectId;
+    if (id == null) return;
+    for (final object in project.objects.where((item) => item.id != id).toList()) {
+      project.removeObject(object.id);
+    }
+    setState(() {});
+  }
+
   void _arrangeBed() {
     final result = project.arrangeOnBed(PrinterProfile.ad5x, marginMm: 3, spacingMm: 3);
     if (!mounted) return;
@@ -319,6 +396,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
     final depth = TextEditingController(text: object.depthMm.toStringAsFixed(1));
     final height = TextEditingController(text: object.heightMm.toStringAsFixed(1));
     var selectedColor = object.color;
+    var selectedRotation = object.rotationZDegrees;
+    var keepProportions = true;
     final key = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
@@ -354,6 +433,25 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 ],
                 onChanged: (value) { if (value != null) selectedColor = value; },
               ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: keepProportions,
+                title: const Text('Manter proporção ao alterar largura'),
+                onChanged: (value) { if (value != null) keepProportions = value; },
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<double>(
+                initialValue: selectedRotation,
+                decoration: const InputDecoration(labelText: 'Orientação na mesa (Z)'),
+                items: const [
+                  DropdownMenuItem(value: 0, child: Text('0°')),
+                  DropdownMenuItem(value: 90, child: Text('90°')),
+                  DropdownMenuItem(value: 180, child: Text('180°')),
+                  DropdownMenuItem(value: 270, child: Text('270°')),
+                ],
+                onChanged: (value) { if (value != null) selectedRotation = value; },
+              ),
               const SizedBox(height: 10),
               _dimensionField(width, 'Largura X (mm)'),
               const SizedBox(height: 10),
@@ -380,12 +478,18 @@ class _StudioHomePageState extends State<StudioHomePage> {
     if (saved == true && mounted) {
       project.renameObject(object.id, name.text);
       project.updateObjectColor(object.id, selectedColor);
-      project.updateDimensions(
-        object.id,
-        widthMm: double.parse(width.text.replaceAll(',', '.')),
-        depthMm: double.parse(depth.text.replaceAll(',', '.')),
-        heightMm: double.parse(height.text.replaceAll(',', '.')),
-      );
+      project.setObjectRotation(object.id, selectedRotation);
+      final newWidth = double.parse(width.text.replaceAll(',', '.'));
+      if (keepProportions) {
+        project.scaleObjectUniformly(object.id, newWidth / object.widthMm);
+      } else {
+        project.updateDimensions(
+          object.id,
+          widthMm: newWidth,
+          depthMm: double.parse(depth.text.replaceAll(',', '.')),
+          heightMm: double.parse(height.text.replaceAll(',', '.')),
+        );
+      }
       setState(() {});
     }
     // Keep controllers alive until the dialog route finishes its exit animation.
@@ -435,8 +539,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
         actions: [
           IconButton(
             tooltip: 'Adicionar objeto',
-            onPressed: () => setState(project.addObject),
-            icon: const Icon(Icons.add_box_rounded),
+            onPressed: _importModel,
+            icon: const Icon(Icons.file_open_rounded),
           ),
           const SizedBox(width: 8),
         ],
@@ -447,6 +551,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             _heroPanel(),
+            if (importedModelName != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Modelo importado: $importedModelName', style: const TextStyle(color: Color(0xFF9FE4C2), fontSize: 12))),
             const SizedBox(height: 22),
             _sectionHeading('MATERIAL E CUSTOS', 'Defina o filamento e os parâmetros'),
             const SizedBox(height: 12),
@@ -469,19 +574,15 @@ class _StudioHomePageState extends State<StudioHomePage> {
             _estimatePanel(result),
             const SizedBox(height: 14),
             const Text(
-              'Atenção: cálculo preliminar baseado em volume aproximado. '
-              'O consumo real depende da malha, paredes, suportes e fatiamento.',
+              'Atenção: estimativa baseada no volume da malha e nos parâmetros informados. '
+              'O consumo real varia com paredes, suportes, purga, perfil e fatiamento. Use o slicer para o valor final.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.5),
             ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => setState(project.addObject),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Nova peça'),
-      ),
+
     );
   }
 
@@ -504,7 +605,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
               children: [
                 Text('SEU PRÓXIMO PROJETO', style: TextStyle(color: Color(0xFF8FE2FF), fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.bold)),
                 SizedBox(height: 9),
-                Text('Crie. Ajuste.\nImprima.', style: TextStyle(fontSize: 26, height: 1.08, fontWeight: FontWeight.w800)),
+                Text('Crie. Ajuste.\\nImprima.', style: TextStyle(fontSize: 26, height: 1.08, fontWeight: FontWeight.w800)),
                 SizedBox(height: 9),
                 Text('Organize peças e acompanhe custos em um só lugar.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
               ],
@@ -741,6 +842,70 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
+  Widget _bedPreview() => LayoutBuilder(
+        builder: (context, constraints) {
+          final side = constraints.maxWidth;
+          final scale = side / PrinterProfile.ad5x.widthMm;
+          return AspectRatio(
+            aspectRatio: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFF10182B),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF354965)),
+              ),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _BedGridPainter(),
+                    ),
+                  ),
+                  for (final object in project.objects)
+                    Positioned(
+                      left: object.positionXmm * scale,
+                      top: object.positionYmm * scale,
+                      width: (object.footprintWidthMm * scale).clamp(18.0, side),
+                      height: (object.footprintDepthMm * scale).clamp(18.0, side),
+                      child: GestureDetector(
+                        onTap: () => setState(() => selectedObjectId = object.id),
+                        onPanUpdate: (details) {
+                          project.setObjectPosition(
+                            object.id,
+                            xMm: object.positionXmm + details.delta.dx / scale,
+                            yMm: object.positionYmm + details.delta.dy / scale,
+                          );
+                          setState(() {});
+                        },
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Color(object.color).withValues(alpha: 0.75),
+                            border: Border.all(
+                              color: object.id == selectedObjectId ? Colors.white : Color(object.color),
+                              width: object.id == selectedObjectId ? 2 : 1,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Icon(Icons.view_in_ar_rounded, size: 18, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    left: 8,
+                    bottom: 6,
+                    child: Text(
+                      'MESA AD5X • 220 × 220 mm • arraste para posicionar',
+                      style: TextStyle(color: Colors.white70, fontSize: 9),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+
   Widget _objectsPanel() => Card(
         child: ListenableBuilder(
           listenable: project,
@@ -754,12 +919,12 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     const SizedBox(height: 10),
                     const Text('Sua mesa está vazia', style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 5),
-                    const Text('Adicione uma peça para começar seu projeto.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    const Text('Importe um modelo STL, OBJ ou 3MF para começar.', style: TextStyle(color: Colors.white54, fontSize: 12)),
                     const SizedBox(height: 14),
                     OutlinedButton.icon(
-                      onPressed: () => setState(project.addObject),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Adicionar primeira peça'),
+                      onPressed: _importModel,
+                      icon: const Icon(Icons.file_open_rounded),
+                      label: const Text('Importar modelo STL / OBJ'),
                     ),
                   ],
                 ),
@@ -767,6 +932,18 @@ class _StudioHomePageState extends State<StudioHomePage> {
             }
             return Column(
               children: [
+                if (selectedMeshObject != null && selectedMeshObject!.meshTriangles.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                    child: MeshViewer(
+                      triangles: selectedMeshObject!.meshTriangles,
+                      color: Color(selectedMeshObject!.color),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                  child: _bedPreview(),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
                   child: SizedBox(
@@ -785,8 +962,44 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     child: Text('Distribui as peças sem sobreposição, com margem de 3 mm e espaçamento de 3 mm. Pode girar peças em 90°.', style: TextStyle(color: Colors.white54, fontSize: 10)),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonal(
+                        onPressed: selectedObjectId == null ? null : _deleteSelectedObject,
+                        child: const Text('Excluir peça selecionada'),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: selectedObjectId == null ? null : _keepOnlySelectedObject,
+                        child: const Text('Manter só a selecionada'),
+                      ),
+                      OutlinedButton(
+                        onPressed: selectedObjectId == null ? null : () {
+                          final object = project.objects.firstWhere((item) => item.id == selectedObjectId);
+                          project.setObjectRotation(object.id, object.rotationZDegrees + 180);
+                          setState(() {});
+                        },
+                        child: const Text('Inverter peça 180°'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () { project.rotateAllObjects(); setState(() {}); },
+                        child: const Text('Inverter todas 180°'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () { project.restoreAllOrientations(); setState(() {}); },
+                        child: const Text('Restaurar orientação'),
+                      ),
+                    ],
+                  ),
+                ),
                 for (final object in project.objects)
                   ListTile(
+                    selected: object.id == selectedObjectId,
+                    selectedTileColor: const Color(0xFF243A58),
+                    onTap: () => setState(() => selectedObjectId = object.id),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
                     leading: Container(
                       width: 42,
@@ -806,9 +1019,20 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         if (value == 'rotate') setState(() => project.rotateObject(object.id));
                         if (value == 'clone') setState(() => project.duplicateObject(object));
                         if (value == 'replicas') _replicateObject(object);
-                        if (value == 'delete') setState(() => project.removeObject(object.id));
-                        if (value == 'up') setState(() => project.moveObject(object.id, offset: -1));
-                        if (value == 'down') setState(() => project.moveObject(object.id, offset: 1));
+                        if (value == 'delete') {
+                          setState(() {
+                            project.removeObject(object.id);
+                            if (selectedObjectId == object.id) {
+                              selectedObjectId = project.objects.isEmpty ? null : project.objects.first.id;
+                            }
+                          });
+                        }
+                        if (value == 'up') {
+                          setState(() => project.moveObject(object.id, offset: -1));
+                        }
+                        if (value == 'down') {
+                          setState(() => project.moveObject(object.id, offset: 1));
+                        }
                       },
                       itemBuilder: (_) {
                         final index = project.objects.indexWhere((item) => item.id == object.id);
@@ -842,6 +1066,12 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   const SizedBox(width: 10),
                   Expanded(child: _statTile('PURGA', FilamentCalculator.formatMass(result.purgeMassGrams), Icons.color_lens_outlined)),
                 ],
+              ),
+              const SizedBox(height: 10),
+              _statTile(
+                'COMPRIMENTO ESTIMADO DE FILAMENTO (1,75 mm)',
+                '${result.filamentLengthMeters.toStringAsFixed(2)} m',
+                Icons.straighten_rounded,
               ),
               const SizedBox(height: 10),
               Container(
@@ -889,6 +1119,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
       );
 }
 
+const _spoolColorNames = <String>['Preto', 'Branco', 'Cinza', 'Vermelho', 'Laranja', 'Amarelo', 'Verde', 'Azul', 'Roxo', 'Rosa'];
+
 class _BrandMark extends StatelessWidget {
   const _BrandMark({required this.size});
   final double size;
@@ -909,3 +1141,27 @@ class _BrandMark extends StatelessWidget {
         child: Icon(Icons.view_in_ar_rounded, size: size * 0.57, color: const Color(0xFF071522)),
       );
 }
+
+class _BedGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()..color = const Color(0xFF263751);
+    final minor = Paint()..color = const Color(0xFF354762)..strokeWidth = 0.45;
+    final major = Paint()..color = const Color(0xFF526783)..strokeWidth = 0.9;
+    canvas.drawRect(Offset.zero & size, fill);
+    final step = size.width / 22;
+    for (var i = 0; i <= 22; i++) {
+      final p = i % 5 == 0 ? major : minor;
+      final offset = i * step;
+      canvas.drawLine(Offset(offset, 0), Offset(offset, size.height), p);
+      canvas.drawLine(Offset(0, offset), Offset(size.width, offset), p);
+    }
+    final axis = Paint()..color = const Color(0xFF8FA8C5)..strokeWidth = 1.2;
+    canvas.drawLine(Offset(size.width / 2, 0), Offset(size.width / 2, size.height), axis);
+    canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), axis);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BedGridPainter oldDelegate) => false;
+}
+

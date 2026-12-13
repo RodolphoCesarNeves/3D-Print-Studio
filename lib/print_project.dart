@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'model_mesh_importer.dart';
 
 @immutable
 class PrintObject {
@@ -15,6 +16,8 @@ class PrintObject {
     this.positionYmm = 0,
     this.positionZmm = 0,
     this.rotationZDegrees = 0,
+    this.meshVolumeCm3,
+    this.meshTriangles = const [],
   });
 
   final String id;
@@ -27,6 +30,9 @@ class PrintObject {
   final double positionYmm;
   final double positionZmm;
   final double rotationZDegrees;
+  /// Mesh-derived solid volume; null for manually-created placeholder objects.
+  final double? meshVolumeCm3;
+  final List<MeshTriangle> meshTriangles;
   double get footprintWidthMm => rotationZDegrees % 180 == 0 ? widthMm : depthMm;
   double get footprintDepthMm => rotationZDegrees % 180 == 0 ? depthMm : widthMm;
 
@@ -44,6 +50,8 @@ class PrintObject {
     double? positionYmm,
     double? positionZmm,
     double? rotationZDegrees,
+    double? meshVolumeCm3,
+    List<MeshTriangle>? meshTriangles,
   }) => PrintObject(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -55,6 +63,8 @@ class PrintObject {
         positionYmm: positionYmm ?? this.positionYmm,
         positionZmm: positionZmm ?? this.positionZmm,
         rotationZDegrees: rotationZDegrees ?? this.rotationZDegrees,
+        meshVolumeCm3: meshVolumeCm3 ?? this.meshVolumeCm3,
+        meshTriangles: meshTriangles ?? this.meshTriangles,
       );
 }
 
@@ -120,6 +130,11 @@ class PrintProject extends ChangeNotifier {
   List<PrintObject> get objects => List.unmodifiable(_objects);
   double get totalBoundingBoxVolumeCm3 =>
       _objects.fold(0, (sum, object) => sum + object.boundingBoxVolumeCm3);
+  /// Uses measured mesh volume when available, otherwise the box approximation.
+  double get totalModelVolumeCm3 => _objects.fold(
+    0,
+    (sum, object) => sum + (object.meshVolumeCm3 ?? object.boundingBoxVolumeCm3),
+  );
 
   /// Returns a snapshot of pieces that exceed the selected printer envelope.
   List<PrintObject> objectsOutsideBuildVolume(PrinterProfile profile) =>
@@ -158,6 +173,31 @@ class PrintProject extends ChangeNotifier {
       if (_objects[i - 1].color != _objects[i].color) changes++;
     }
     return changes;
+  }
+
+  void addImportedObject({
+    required String name,
+    required double widthMm,
+    required double depthMm,
+    required double heightMm,
+    double? meshVolumeCm3,
+    List<MeshTriangle> meshTriangles = const [],
+  }) {
+    if ([widthMm, depthMm, heightMm].any((v) => !v.isFinite || v <= 0) ||
+        (meshVolumeCm3 != null && (!meshVolumeCm3.isFinite || meshVolumeCm3 <= 0))) {
+      throw ArgumentError('Imported model dimensions must be finite and positive.');
+    }
+    final number = _nextId++;
+    _objects.add(PrintObject(
+      id: 'object-$number',
+      name: name,
+      widthMm: widthMm,
+      depthMm: depthMm,
+      heightMm: heightMm,
+      meshVolumeCm3: meshVolumeCm3,
+      meshTriangles: List.unmodifiable(meshTriangles),
+    ));
+    notifyListeners();
   }
 
   void addObject() {
@@ -331,6 +371,54 @@ class PrintProject extends ChangeNotifier {
     return true;
   }
 
+  bool setObjectRotation(String id, double degrees) {
+    if (!degrees.isFinite) throw ArgumentError.value(degrees, 'degrees');
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0) return false;
+    final normalized = degrees % 360;
+    _objects[index] = _objects[index].copyWith(
+      rotationZDegrees: normalized < 0 ? normalized + 360 : normalized,
+    );
+    notifyListeners();
+    return true;
+  }
+
+  bool setObjectPosition(String id, {required double xMm, required double yMm}) {
+    if (![xMm, yMm].every((value) => value.isFinite)) {
+      throw ArgumentError('Object position must be finite.');
+    }
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0) return false;
+    _objects[index] = _objects[index].copyWith(
+      positionXmm: xMm.clamp(0, math.max(0, PrinterProfile.ad5x.widthMm - _objects[index].footprintWidthMm)).toDouble(),
+      positionYmm: yMm.clamp(0, math.max(0, PrinterProfile.ad5x.depthMm - _objects[index].footprintDepthMm)).toDouble(),
+    );
+    notifyListeners();
+    return true;
+  }
+
+  void rotateAllObjects({double degrees = 180}) {
+    if (!degrees.isFinite) throw ArgumentError.value(degrees, 'degrees');
+    for (var i = 0; i < _objects.length; i++) {
+      final value = (_objects[i].rotationZDegrees + degrees) % 360;
+      _objects[i] = _objects[i].copyWith(
+        rotationZDegrees: value < 0 ? value + 360 : value,
+      );
+    }
+    if (_objects.isNotEmpty) notifyListeners();
+  }
+
+  void restoreAllOrientations() {
+    var changed = false;
+    for (var i = 0; i < _objects.length; i++) {
+      if (_objects[i].rotationZDegrees != 0) {
+        _objects[i] = _objects[i].copyWith(rotationZDegrees: 0);
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
   void removeObject(String id) {
     final previousLength = _objects.length;
     _objects.removeWhere((object) => object.id == id);
@@ -370,6 +458,24 @@ class PrintProject extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Applies a uniform scale factor to all axes while preserving mesh shape.
+  /// Invalid factors are rejected before the project is modified.
+  bool scaleObjectUniformly(String id, double factor) {
+    if (!factor.isFinite || factor <= 0) {
+      throw ArgumentError.value(factor, 'factor', 'must be finite and greater than zero');
+    }
+    final index = _objects.indexWhere((object) => object.id == id);
+    if (index < 0) return false;
+    final current = _objects[index];
+    updateDimensions(
+      id,
+      widthMm: current.widthMm * factor,
+      depthMm: current.depthMm * factor,
+      heightMm: current.heightMm * factor,
+    );
+    return true;
+  }
+
   void updateDimensions(
     String id, {
     required double widthMm,
@@ -381,10 +487,27 @@ class PrintProject extends ChangeNotifier {
     }
     final index = _objects.indexWhere((object) => object.id == id);
     if (index < 0) return;
-    _objects[index] = _objects[index].copyWith(
+    final current = _objects[index];
+    final scaledMeshVolume = current.meshVolumeCm3 == null
+        ? null
+        : current.meshVolumeCm3! *
+            (widthMm / current.widthMm) *
+            (depthMm / current.depthMm) *
+            (heightMm / current.heightMm);
+    final scaleX = widthMm / current.widthMm;
+    final scaleY = depthMm / current.depthMm;
+    final scaleZ = heightMm / current.heightMm;
+    final scaledTriangles = current.meshTriangles.map((t) => MeshTriangle(
+      t.ax * scaleX, t.ay * scaleY, t.az * scaleZ,
+      t.bx * scaleX, t.by * scaleY, t.bz * scaleZ,
+      t.cx * scaleX, t.cy * scaleY, t.cz * scaleZ,
+    )).toList(growable: false);
+    _objects[index] = current.copyWith(
       widthMm: widthMm,
       depthMm: depthMm,
       heightMm: heightMm,
+      meshVolumeCm3: scaledMeshVolume,
+      meshTriangles: scaledTriangles,
     );
     notifyListeners();
   }

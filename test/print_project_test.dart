@@ -1,11 +1,42 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:print_studio/print_project.dart';
+import 'package:print_studio/model_mesh_importer.dart';
 
 void main() {
   late PrintProject project;
 
   setUp(() => project = PrintProject());
   tearDown(() => project.dispose());
+
+  test('scales retained mesh triangles when dimensions change', () {
+    project.addImportedObject(
+      name: 'tetra.stl',
+      widthMm: 10,
+      depthMm: 10,
+      heightMm: 10,
+      meshVolumeCm3: 0.1,
+      meshTriangles: const [
+        MeshTriangle(1, 2, 3, 4, 5, 6, 7, 8, 9),
+      ],
+    );
+    final id = project.objects.single.id;
+    project.updateDimensions(id, widthMm: 20, depthMm: 5, heightMm: 30);
+    final triangle = project.objects.single.meshTriangles.single;
+    expect(triangle.ax, 2);
+    expect(triangle.ay, 1);
+    expect(triangle.az, 9);
+    expect(project.objects.single.meshVolumeCm3, closeTo(0.3, 1e-9));
+  });
+
+  test('sets and normalizes bed orientation in quarter turns', () {
+    project.addObject();
+    final id = project.objects.single.id;
+    expect(project.setObjectRotation(id, 270), isTrue);
+    expect(project.objects.single.rotationZDegrees, 270);
+    expect(project.setObjectRotation(id, 450), isTrue);
+    expect(project.objects.single.rotationZDegrees, 90);
+    expect(() => project.setObjectRotation(id, double.nan), throwsArgumentError);
+  });
 
   test('adds and removes an object', () {
     project.addObject();
@@ -307,4 +338,89 @@ void main() {
     expect(notifications, 0);
   });
 
+
+  test('uses imported mesh volume and rescales it when dimensions change', () {
+    project.addImportedObject(
+      name: 'solid.stl',
+      widthMm: 10,
+      depthMm: 10,
+      heightMm: 10,
+      meshVolumeCm3: 0.5,
+    );
+    expect(project.totalModelVolumeCm3, 0.5);
+    project.updateDimensions(
+      project.objects.single.id,
+      widthMm: 20,
+      depthMm: 10,
+      heightMm: 10,
+    );
+    expect(project.totalModelVolumeCm3, 1.0);
+  });
+
+  test('moves an object on the AD5X bed and clamps it to the usable area', () {
+    project.addObject();
+    final id = project.objects.single.id;
+    expect(project.setObjectPosition(id, xMm: 45, yMm: 60), isTrue);
+    expect(project.objects.single.positionXmm, 45);
+    expect(project.objects.single.positionYmm, 60);
+    project.setObjectPosition(id, xMm: 999, yMm: -20);
+    expect(project.objects.single.positionXmm, 180);
+    expect(project.objects.single.positionYmm, 0);
+    expect(project.setObjectPosition('missing', xMm: 0, yMm: 0), isFalse);
+    expect(() => project.setObjectPosition(id, xMm: double.nan, yMm: 0), throwsArgumentError);
+  });
+
+  test('rotates all objects by 180 degrees and restores orientation', () {
+    project.addObject();
+    project.addObject();
+    final first = project.objects.first;
+    project.rotateAllObjects();
+    expect(project.objects.every((object) => object.rotationZDegrees == 180), isTrue);
+    project.setObjectRotation(first.id, 90);
+    expect(project.objects.first.rotationZDegrees, 90);
+    project.restoreAllOrientations();
+    expect(project.objects.every((object) => object.rotationZDegrees == 0), isTrue);
+  });
+
+  test('sets one object orientation without changing the others', () {
+    project.addObject();
+    project.addObject();
+    final firstId = project.objects.first.id;
+    project.setObjectRotation(firstId, 270);
+    expect(project.objects.first.rotationZDegrees, 270);
+    expect(project.objects.last.rotationZDegrees, 0);
+  });
+
+  test('uniform scaling preserves proportions and scales mesh geometry and volume', () {
+    project.addImportedObject(
+      name: 'shape.stl',
+      widthMm: 10,
+      depthMm: 20,
+      heightMm: 30,
+      meshVolumeCm3: 2,
+      meshTriangles: const [MeshTriangle(1, 2, 3, 4, 5, 6, 7, 8, 9)],
+    );
+    final id = project.objects.single.id;
+
+    expect(project.scaleObjectUniformly(id, 1.5), isTrue);
+    final scaled = project.objects.single;
+    expect(scaled.widthMm, 15);
+    expect(scaled.depthMm, 30);
+    expect(scaled.heightMm, 45);
+    expect(scaled.meshVolumeCm3, closeTo(6.75, 1e-9));
+    expect(scaled.meshTriangles.single.ax, 1.5);
+    expect(scaled.meshTriangles.single.ay, 3);
+    expect(scaled.meshTriangles.single.az, 4.5);
+  });
+
+  test('uniform scaling rejects invalid factors and ignores missing IDs', () {
+    project.addObject();
+    final id = project.objects.single.id;
+    final before = project.objects.single;
+    for (final factor in [0.0, -1.0, double.nan, double.infinity]) {
+      expect(() => project.scaleObjectUniformly(id, factor), throwsArgumentError);
+    }
+    expect(project.objects.single.widthMm, before.widthMm);
+    expect(project.scaleObjectUniformly('missing', 2), isFalse);
+  });
 }
