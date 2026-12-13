@@ -307,4 +307,22 @@ void main() {
     expect(notifications, 0);
   });
 
+
+  test('uses imported mesh volume and rescales it when dimensions change', () {
+    project.addImportedObject(
+      name: 'solid.stl',
+      widthMm: 10,
+      depthMm: 10,
+      heightMm: 10,
+      meshVolumeCm3: 0.5,
+    );
+    expect(project.totalModelVolumeCm3, 0.5);
+    project.updateDimensions(
+      project.objects.single.id,
+      widthMm: 20,
+      depthMm: 10,
+      heightMm: 10,
+    );
+    expect(project.totalModelVolumeCm3, 1.0);
+  });
 }
