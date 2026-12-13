@@ -480,17 +480,16 @@ class _StudioHomePageState extends State<StudioHomePage> {
       project.updateObjectColor(object.id, selectedColor);
       project.setObjectRotation(object.id, selectedRotation);
       final newWidth = double.parse(width.text.replaceAll(',', '.'));
-      final scaleFactor = newWidth / object.widthMm;
-      project.updateDimensions(
-        object.id,
-        widthMm: newWidth,
-        depthMm: keepProportions
-            ? object.depthMm * scaleFactor
-            : double.parse(depth.text.replaceAll(',', '.')),
-        heightMm: keepProportions
-            ? object.heightMm * scaleFactor
-            : double.parse(height.text.replaceAll(',', '.')),
-      );
+      if (keepProportions) {
+        project.scaleObjectUniformly(object.id, newWidth / object.widthMm);
+      } else {
+        project.updateDimensions(
+          object.id,
+          widthMm: newWidth,
+          depthMm: double.parse(depth.text.replaceAll(',', '.')),
+          heightMm: double.parse(height.text.replaceAll(',', '.')),
+        );
+      }
       setState(() {});
     }
     // Keep controllers alive until the dialog route finishes its exit animation.
