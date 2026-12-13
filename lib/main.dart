@@ -806,6 +806,70 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
+  Widget _bedPreview() => LayoutBuilder(
+        builder: (context, constraints) {
+          final side = constraints.maxWidth;
+          final scale = side / PrinterProfile.ad5x.widthMm;
+          return AspectRatio(
+            aspectRatio: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFF10182B),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF354965)),
+              ),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _BedGridPainter(),
+                    ),
+                  ),
+                  for (final object in project.objects)
+                    Positioned(
+                      left: object.positionXmm * scale,
+                      top: object.positionYmm * scale,
+                      width: (object.footprintWidthMm * scale).clamp(18.0, side),
+                      height: (object.footprintDepthMm * scale).clamp(18.0, side),
+                      child: GestureDetector(
+                        onTap: () => setState(() => selectedObjectId = object.id),
+                        onPanUpdate: (details) {
+                          project.setObjectPosition(
+                            object.id,
+                            xMm: object.positionXmm + details.delta.dx / scale,
+                            yMm: object.positionYmm + details.delta.dy / scale,
+                          );
+                          setState(() {});
+                        },
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Color(object.color).withValues(alpha: 0.75),
+                            border: Border.all(
+                              color: object.id == selectedObjectId ? Colors.white : Color(object.color),
+                              width: object.id == selectedObjectId ? 2 : 1,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Icon(Icons.view_in_ar_rounded, size: 18, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    left: 8,
+                    bottom: 6,
+                    child: Text(
+                      'MESA AD5X • 220 × 220 mm • arraste para posicionar',
+                      style: TextStyle(color: Colors.white70, fontSize: 9),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+
   Widget _objectsPanel() => Card(
         child: ListenableBuilder(
           listenable: project,
@@ -832,6 +896,10 @@ class _StudioHomePageState extends State<StudioHomePage> {
             }
             return Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                  child: _bedPreview(),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
                   child: SizedBox(
@@ -1029,3 +1097,27 @@ class _BrandMark extends StatelessWidget {
         child: Icon(Icons.view_in_ar_rounded, size: size * 0.57, color: const Color(0xFF071522)),
       );
 }
+
+class _BedGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()..color = const Color(0xFF263751);
+    final minor = Paint()..color = const Color(0xFF354762)..strokeWidth = 0.45;
+    final major = Paint()..color = const Color(0xFF526783)..strokeWidth = 0.9;
+    canvas.drawRect(Offset.zero & size, fill);
+    final step = size.width / 22;
+    for (var i = 0; i <= 22; i++) {
+      final p = i % 5 == 0 ? major : minor;
+      final offset = i * step;
+      canvas.drawLine(Offset(offset, 0), Offset(offset, size.height), p);
+      canvas.drawLine(Offset(0, offset), Offset(size.width, offset), p);
+    }
+    final axis = Paint()..color = const Color(0xFF8FA8C5)..strokeWidth = 1.2;
+    canvas.drawLine(Offset(size.width / 2, 0), Offset(size.width / 2, size.height), axis);
+    canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), axis);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BedGridPainter oldDelegate) => false;
+}
+
