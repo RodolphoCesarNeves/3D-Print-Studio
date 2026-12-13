@@ -383,8 +383,8 @@ class PrintProject extends ChangeNotifier {
     final index = _objects.indexWhere((object) => object.id == id);
     if (index < 0) return false;
     _objects[index] = _objects[index].copyWith(
-      positionXmm: xMm.clamp(0, PrinterProfile.ad5x.widthMm - _objects[index].footprintWidthMm).toDouble(),
-      positionYmm: yMm.clamp(0, PrinterProfile.ad5x.depthMm - _objects[index].footprintDepthMm).toDouble(),
+      positionXmm: xMm.clamp(0, math.max(0, PrinterProfile.ad5x.widthMm - _objects[index].footprintWidthMm)).toDouble(),
+      positionYmm: yMm.clamp(0, math.max(0, PrinterProfile.ad5x.depthMm - _objects[index].footprintDepthMm)).toDouble(),
     );
     notifyListeners();
     return true;
