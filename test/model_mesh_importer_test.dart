@@ -132,8 +132,9 @@ f 2 3 4
     expect(meshes.single.depthMm, closeTo(1, 1e-9));
   });
 
-  test('imports binary STL using the declared triangle count', () {
-    final data = ByteData(84 + 4 * 50);
+  test('imports binary STL with solid header and trailing metadata', () {
+    final data = ByteData(84 + 4 * 50 + 8);
+    for (var i = 0; i < 5; i++) { data.setUint8(i, 'solid'.codeUnitAt(i)); }
     data.setUint32(80, 4, Endian.little);
     const faces = <List<List<double>>>[
       [[0,0,0],[1,0,0],[0,1,0]],
