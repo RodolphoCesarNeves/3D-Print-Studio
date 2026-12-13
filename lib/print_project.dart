@@ -160,6 +160,26 @@ class PrintProject extends ChangeNotifier {
     return changes;
   }
 
+  void addImportedObject({
+    required String name,
+    required double widthMm,
+    required double depthMm,
+    required double heightMm,
+  }) {
+    if ([widthMm, depthMm, heightMm].any((v) => !v.isFinite || v <= 0)) {
+      throw ArgumentError('Imported model dimensions must be finite and positive.');
+    }
+    final number = _nextId++;
+    _objects.add(PrintObject(
+      id: 'object-$number',
+      name: name,
+      widthMm: widthMm,
+      depthMm: depthMm,
+      heightMm: heightMm,
+    ));
+    notifyListeners();
+  }
+
   void addObject() {
     final number = _nextId++;
     _objects.add(PrintObject(
