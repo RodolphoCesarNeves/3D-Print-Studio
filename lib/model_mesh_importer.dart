@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -65,7 +64,7 @@ class ModelMeshImporter {
     }
     if (triangles.isEmpty) {
       final text = utf8.decode(bytes, allowMalformed: true);
-      final vertex = RegExp(r'vertex\\s+([-+0-9.eE]+)\\s+([-+0-9.eE]+)\\s+([-+0-9.eE]+)');
+      final vertex = RegExp(r'vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)');
       final points = vertex.allMatches(text).map((m) => _Point3(
         double.parse(m.group(1)!), double.parse(m.group(2)!), double.parse(m.group(3)!),
       )).toList();
@@ -81,7 +80,7 @@ class ModelMeshImporter {
     final vertices = <_Point3>[];
     final triangles = <List<_Point3>>[];
     for (final line in const LineSplitter().convert(text)) {
-      final parts = line.trim().split(RegExp(r'\\s+'));
+      final parts = line.trim().split(RegExp(r'\s+'));
       if (parts.isEmpty) continue;
       if (parts.first == 'v' && parts.length >= 4) {
         final values = parts.skip(1).take(3).map(double.tryParse).toList();
@@ -111,7 +110,7 @@ class ModelMeshImporter {
     final modelFile = archive.findFile('3D/3dmodel.model');
     if (modelFile == null) throw const FormatException('3MF inválido: 3D/3dmodel.model não encontrado.');
     final xml = utf8.decode(modelFile.content as List<int>, allowMalformed: true);
-    final unitMatch = RegExp(r'<model\\b[^>]*\\bunit="([^"]+)"').firstMatch(xml);
+    final unitMatch = RegExp(r'<model\b[^>]*\bunit="([^"]+)"').firstMatch(xml);
     final unit = unitMatch?.group(1) ?? 'millimeter';
     final scale = switch (unit) {
       'micron' => 0.001,
@@ -122,23 +121,23 @@ class ModelMeshImporter {
       'meter' => 1000.0,
       _ => throw FormatException('Unidade 3MF não suportada: $unit'),
     };
-    final meshMatch = RegExp(r'<mesh\\b[^>]*>([\\s\\S]*?)</mesh>').firstMatch(xml);
+    final meshMatch = RegExp(r'<mesh\b[^>]*>([\s\S]*?)</mesh>').firstMatch(xml);
     if (meshMatch == null) throw const FormatException('3MF não contém uma malha triangular.');
     final mesh = meshMatch.group(1)!;
-    final vertices = RegExp(r'<vertex\\b([^>]*)/?>').allMatches(mesh).map((m) {
+    final vertices = RegExp(r'<vertex\b([^>]*)/?>').allMatches(mesh).map((m) {
       final attrs = m.group(1)!;
       double read(String key) {
-        final match = RegExp('\\\\b$key="([-+0-9.eE]+)"').firstMatch(attrs);
+        final match = RegExp('\\\b$key="([-+0-9.eE]+)"').firstMatch(attrs);
         if (match == null) throw FormatException('Vértice 3MF sem coordenada $key.');
         return double.parse(match.group(1)!) * scale;
       }
       return _Point3(read('x'), read('y'), read('z'));
     }).toList();
     final triangles = <List<_Point3>>[];
-    for (final match in RegExp(r'<triangle\\b([^>]*)/?>').allMatches(mesh)) {
+    for (final match in RegExp(r'<triangle\b([^>]*)/?>').allMatches(mesh)) {
       final attrs = match.group(1)!;
       int index(String key) {
-        final value = RegExp('\\\\b$key="(\\\\d+)"').firstMatch(attrs)?.group(1);
+        final value = RegExp('\\\b$key="(\\\d+)"').firstMatch(attrs)?.group(1);
         if (value == null) throw FormatException('Triângulo 3MF sem índice $key.');
         final result = int.parse(value);
         if (result < 0 || result >= vertices.length) throw const FormatException('Índice de triângulo 3MF fora da malha.');
@@ -155,10 +154,10 @@ class ModelMeshImporter {
     if (points.any((p) => !p.x.isFinite || !p.y.isFinite || !p.z.isFinite)) {
       throw const FormatException('A malha contém coordenadas inválidas.');
     }
-    final minX = points.map((p) => p.x).reduce(math.min);
+    final minX = points.map((p) => p.x).reduce((a, b) => a < b ? a : b);
     final minY = points.map((p) => p.y).reduce(math.min);
     final minZ = points.map((p) => p.z).reduce(math.min);
-    final maxX = points.map((p) => p.x).reduce(math.max);
+    final maxX = points.map((p) => p.x).reduce((a, b) => a > b ? a : b);
     final maxY = points.map((p) => p.y).reduce(math.max);
     final maxZ = points.map((p) => p.z).reduce(math.max);
     var signedVolumeMm3 = 0.0;
