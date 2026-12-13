@@ -326,6 +326,19 @@ void main() {
     expect(project.totalModelVolumeCm3, 1.0);
   });
 
+  test('moves an object on the AD5X bed and clamps it to the usable area', () {
+    project.addObject();
+    final id = project.objects.single.id;
+    expect(project.setObjectPosition(id, xMm: 45, yMm: 60), isTrue);
+    expect(project.objects.single.positionXmm, 45);
+    expect(project.objects.single.positionYmm, 60);
+    project.setObjectPosition(id, xMm: 999, yMm: -20);
+    expect(project.objects.single.positionXmm, 180);
+    expect(project.objects.single.positionYmm, 0);
+    expect(project.setObjectPosition('missing', xMm: 0, yMm: 0), isFalse);
+    expect(() => project.setObjectPosition(id, xMm: double.nan, yMm: 0), throwsArgumentError);
+  });
+
   test('rotates all objects by 180 degrees and restores orientation', () {
     project.addObject();
     project.addObject();
