@@ -396,6 +396,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     final depth = TextEditingController(text: object.depthMm.toStringAsFixed(1));
     final height = TextEditingController(text: object.heightMm.toStringAsFixed(1));
     var selectedColor = object.color;
+    var selectedRotation = object.rotationZDegrees;
     final key = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
@@ -432,6 +433,18 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 onChanged: (value) { if (value != null) selectedColor = value; },
               ),
               const SizedBox(height: 10),
+              DropdownButtonFormField<double>(
+                initialValue: selectedRotation,
+                decoration: const InputDecoration(labelText: 'Orientação na mesa (Z)'),
+                items: const [
+                  DropdownMenuItem(value: 0, child: Text('0°')),
+                  DropdownMenuItem(value: 90, child: Text('90°')),
+                  DropdownMenuItem(value: 180, child: Text('180°')),
+                  DropdownMenuItem(value: 270, child: Text('270°')),
+                ],
+                onChanged: (value) { if (value != null) selectedRotation = value; },
+              ),
+              const SizedBox(height: 10),
               _dimensionField(width, 'Largura X (mm)'),
               const SizedBox(height: 10),
               _dimensionField(depth, 'Profundidade Y (mm)'),
@@ -457,6 +470,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     if (saved == true && mounted) {
       project.renameObject(object.id, name.text);
       project.updateObjectColor(object.id, selectedColor);
+      project.setObjectRotation(object.id, selectedRotation);
       project.updateDimensions(
         object.id,
         widthMm: double.parse(width.text.replaceAll(',', '.')),
