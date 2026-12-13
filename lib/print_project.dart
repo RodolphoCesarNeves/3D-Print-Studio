@@ -476,11 +476,20 @@ class PrintProject extends ChangeNotifier {
             (widthMm / current.widthMm) *
             (depthMm / current.depthMm) *
             (heightMm / current.heightMm);
+    final scaleX = widthMm / current.widthMm;
+    final scaleY = depthMm / current.depthMm;
+    final scaleZ = heightMm / current.heightMm;
+    final scaledTriangles = current.meshTriangles.map((t) => MeshTriangle(
+      t.ax * scaleX, t.ay * scaleY, t.az * scaleZ,
+      t.bx * scaleX, t.by * scaleY, t.bz * scaleZ,
+      t.cx * scaleX, t.cy * scaleY, t.cz * scaleZ,
+    )).toList(growable: false);
     _objects[index] = current.copyWith(
       widthMm: widthMm,
       depthMm: depthMm,
       heightMm: heightMm,
       meshVolumeCm3: scaledMeshVolume,
+      meshTriangles: scaledTriangles,
     );
     notifyListeners();
   }
