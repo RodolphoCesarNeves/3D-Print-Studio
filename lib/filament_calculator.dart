@@ -28,6 +28,7 @@ class FilamentEstimate {
     required this.totalMassKg,
     required this.filamentLengthMeters,
     required this.cost,
+    this.estimatedPrintHours = 0,
   });
 
   final double modelMassGrams;
@@ -36,9 +37,56 @@ class FilamentEstimate {
   final double totalMassKg;
   final double filamentLengthMeters;
   final double cost;
+  /// Empirical duration estimate; zero when no calibration is available.
+  final double estimatedPrintHours;
 }
 
 class FilamentCalculator {
+  /// Empirical reference extracted from the user's completed Medbox project.
+  /// The reference mesh volume is the sum of the 11 printable model components.
+  /// Valid for PETG 1.27 g/cm³, 1.75 mm filament, 0.4 mm nozzle,
+  /// 0.20 mm layers, 2 walls, 15% infill and a single material/color.
+  static const double medboxReferenceMeshVolumeCm3 = 619.8476048637282;
+  static const double medboxReferenceMassGrams = 420.0;
+  static const double medboxReferencePrintHours = 10.0;
+  static const double medboxReferenceDensityGPerCm3 = 1.27;
+
+  /// Scales the measured Medbox result by imported mesh volume and material
+  /// density. This is a profile-specific estimate, not a replacement for slicing.
+  static FilamentEstimate estimateFromMedboxCalibration({
+    required double meshVolumeCm3,
+    required FilamentMaterial material,
+    required double pricePerKg,
+    double filamentDiameterMm = 1.75,
+  }) {
+    _requireFiniteNonNegative(meshVolumeCm3, 'meshVolumeCm3');
+    if (material.name != 'PETG') {
+      throw ArgumentError.value(material.name, 'material', 'Medbox calibration is specific to PETG');
+    }
+    final calibratedMass = meshVolumeCm3 * material.densityGPerCm3 *
+        medboxReferenceMassGrams /
+        (medboxReferenceMeshVolumeCm3 * medboxReferenceDensityGPerCm3);
+    final base = estimate(
+      effectiveVolumeCm3: calibratedMass / material.densityGPerCm3,
+      material: material,
+      pricePerKg: pricePerKg,
+      purgePerColorChangeGrams: 0,
+      colorChanges: 0,
+      wastePercent: 0,
+      filamentDiameterMm: filamentDiameterMm,
+    );
+    return FilamentEstimate(
+      modelMassGrams: base.modelMassGrams,
+      purgeMassGrams: 0,
+      totalMassGrams: base.totalMassGrams,
+      totalMassKg: base.totalMassKg,
+      filamentLengthMeters: base.filamentLengthMeters,
+      cost: base.cost,
+      estimatedPrintHours: base.totalMassGrams /
+          medboxReferenceMassGrams * medboxReferencePrintHours,
+    );
+  }
+
   /// Formats a mass using the most readable unit: kg, g or mg.
   static String formatMass(double grams, {int decimals = 2}) {
     if (!grams.isFinite || grams < 0) {
