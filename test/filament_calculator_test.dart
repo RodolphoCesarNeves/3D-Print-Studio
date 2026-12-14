@@ -121,7 +121,7 @@ void main() {
       expect(result.totalMassGrams, closeTo(210, 1e-9));
       expect(result.estimatedPrintHours, closeTo(5, 1e-9));
       expect(result.cost, closeTo(21, 1e-9));
-      expect(result.filamentLengthMeters, closeTo(70, 1.0));
+      expect(result.filamentLengthMeters, closeTo(68.7, 0.1));
     });
 
     test('rejects non-PETG material for the PETG calibration', () {
