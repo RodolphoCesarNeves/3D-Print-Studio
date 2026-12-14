@@ -98,4 +98,40 @@ void main() {
     expect(result.filamentLengthMeters, greaterThan(0));
     expect(result.filamentLengthMeters, closeTo(10 * 1000 / (3.141592653589793 * 0.875 * 0.875) / 1000, 0.001));
   });
+
+  group('Medbox PETG empirical calibration', () {
+    test('reproduces the measured 420 g and 10 h reference', () {
+      final result = FilamentCalculator.estimateFromMedboxCalibration(
+        meshVolumeCm3: FilamentCalculator.medboxReferenceMeshVolumeCm3,
+        material: FilamentMaterial.defaults[1],
+        pricePerKg: 120,
+      );
+      expect(result.totalMassGrams, closeTo(420, 1e-9));
+      expect(result.estimatedPrintHours, closeTo(10, 1e-9));
+      expect(result.purgeMassGrams, 0);
+    });
+
+    test('scales estimated mass, filament length, cost and time with mesh volume', () {
+      final result = FilamentCalculator.estimateFromMedboxCalibration(
+        meshVolumeCm3: FilamentCalculator.medboxReferenceMeshVolumeCm3 * 0.5,
+        material: FilamentMaterial.defaults[1],
+        pricePerKg: 100,
+      );
+      expect(result.totalMassGrams, closeTo(210, 1e-9));
+      expect(result.estimatedPrintHours, closeTo(5, 1e-9));
+      expect(result.cost, closeTo(21, 1e-9));
+      expect(result.filamentLengthMeters, closeTo(68.7, 0.1));
+    });
+
+    test('rejects non-PETG material for the PETG calibration', () {
+      expect(
+        () => FilamentCalculator.estimateFromMedboxCalibration(
+          meshVolumeCm3: 10,
+          material: FilamentMaterial.defaults.first,
+          pricePerKg: 100,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
 }
