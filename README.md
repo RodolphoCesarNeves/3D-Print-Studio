@@ -19,6 +19,12 @@ Aplicativo Flutter/Android para organizar projetos de impressão FDM/FFF, cadast
 - Testes unitários e teste de interface.
 - Pipeline GitHub Actions para análise, testes e geração do APK release.
 
+## Calibração empírica PETG — Medbox
+
+Foi cadastrada uma referência real informada pelo usuário para a Medbox: **420 g de PETG e 10 horas**. A soma do volume sólido das 11 malhas de componentes nos arquivos 3MF fornecidos é **619,8476 cm³**. A referência corresponde ao perfil de 1,27 g/cm³, filamento 1,75 mm, bico 0,4 mm, camada 0,20 mm, duas paredes, preenchimento 15% e uma única cor/material.
+
+Para esse perfil, a estimativa escala a massa pela razão entre o volume da malha importada e o volume total da referência; o tempo é escalado proporcionalmente à massa. Isso reproduz a Medbox como 420 g / 10 h e fornece uma aproximação para modelos com perfil equivalente. **Não é um fatiador**: tempos e consumo de outras geometrias podem divergir devido a perímetros, deslocamentos, aceleração, suportes e estratégias de preenchimento. Para outros perfis, o app mantém o cálculo aproximado anterior. O resultado do fatiador continuará sendo a fonte preferencial quando integrado.
+
 ## Arquitetura atual
 
 ```text
