@@ -72,8 +72,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final purgeController = TextEditingController(text: '1.5');
   final wasteController = TextEditingController(text: '3');
   final formKey = GlobalKey<FormState>();
-  FilamentMaterial material = FilamentMaterial.defaults.first;
-  double infillPercent = 20;
+  FilamentMaterial material = FilamentMaterial.defaults[1];
+  double infillPercent = 15;
   String? importedModelName;
   String? selectedObjectId;
 
@@ -103,13 +103,23 @@ class _StudioHomePageState extends State<StudioHomePage> {
 
   FilamentEstimate get estimate {
     final volume = project.totalModelVolumeCm3;
-    // Preview approximation only; actual consumption requires mesh analysis
-    // and slicer extrusion statistics.
+    final price = _number(priceController, 0);
+    // The Medbox empirical calibration is used only for its matching PETG,
+    // one-color, 0.20 mm / 2-wall / 15% profile. It scales with measured mesh
+    // volume rather than the model's bounding-box volume.
+    if (material.name == 'PETG' && infillPercent == 15 && colorChanges == 0) {
+      return FilamentCalculator.estimateFromMedboxCalibration(
+        meshVolumeCm3: volume,
+        material: material,
+        pricePerKg: price,
+      );
+    }
+    // Fallback remains explicitly approximate until a slicer engine is integrated.
     final effectiveVolume = volume * (0.12 + 0.88 * infillPercent / 100);
     return FilamentCalculator.estimate(
       effectiveVolumeCm3: effectiveVolume,
       material: material,
-      pricePerKg: _number(priceController, 0),
+      pricePerKg: price,
       purgePerColorChangeGrams: _number(purgeController, 0),
       colorChanges: colorChanges < 0 ? 0 : colorChanges,
       wastePercent: _number(wasteController, 0),
@@ -1084,6 +1094,14 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 '${result.filamentLengthMeters.toStringAsFixed(2)} m',
                 Icons.straighten_rounded,
               ),
+              if (result.estimatedPrintHours > 0) ...[
+                const SizedBox(height: 10),
+                _statTile(
+                  'TEMPO DE IMPRESSÃO ESTIMADO (CALIBRAÇÃO MEDBOX)',
+                  _formatPrintDuration(result.estimatedPrintHours),
+                  Icons.schedule_rounded,
+                ),
+              ],
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
@@ -1113,6 +1131,13 @@ class _StudioHomePageState extends State<StudioHomePage> {
           ),
         ),
       );
+
+  String _formatPrintDuration(double hours) {
+    final minutes = (hours * 60).round();
+    final wholeHours = minutes ~/ 60;
+    final remainingMinutes = minutes % 60;
+    return wholeHours > 0 ? '${wholeHours}h ${remainingMinutes}min' : '${remainingMinutes}min';
+  }
 
   Widget _statTile(String label, String value, IconData icon) => Container(
         padding: const EdgeInsets.all(13),
