@@ -98,7 +98,6 @@ void main() {
     expect(result.filamentLengthMeters, greaterThan(0));
     expect(result.filamentLengthMeters, closeTo(10 * 1000 / (3.141592653589793 * 0.875 * 0.875) / 1000, 0.001));
   });
-}
 
   group('Medbox PETG empirical calibration', () {
     test('reproduces the measured 420 g and 10 h reference', () {
@@ -135,3 +134,4 @@ void main() {
       );
     });
   });
+}
